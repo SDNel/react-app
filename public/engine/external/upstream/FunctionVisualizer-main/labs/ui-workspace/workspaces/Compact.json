@@ -1,0 +1,5 @@
+{
+  "id": "Compact",
+  "viewport": { "pixelScale": 48, "viewportOffset": { "x": 360, "y": 300 } },
+  "layout":   { "leftPct": 70 }
+}

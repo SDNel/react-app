@@ -1,0 +1,5 @@
+{
+  "id": "Teaching",
+  "viewport": { "pixelScale": 55, "viewportOffset": { "x": 380, "y": 320 } },
+  "layout":   { "leftPct": 50 }
+}

@@ -1,0 +1,635 @@
+/**
+ * POLYNOMIAL ROOT DRAGGING SYSTEM - v5.0 IMPLEMENTATION
+ * Phases 1-2: Core Model and Operations
+ *
+ * This implementation follows the mathematically bulletproof specification v5.0
+ * that you (Gemini and ChatGPT) previously validated.
+ *
+ * IMPLEMENTED SO FAR:
+ * - Phase 1: Core cluster data model (Section 2 of spec)
+ * - Phase 2: All operations (Sections 3-4 of spec)
+ *
+ * NOT YET IMPLEMENTED:
+ * - Phase 3: Gesture controller
+ * - Phase 4: Mouse/touch interaction
+ */
+
+// ============================================================================
+// PHASE 1: CORE CLUSTER MODEL (Section 2 of v5.0 specification)
+// ============================================================================
+
+/**
+ * Real Cluster - represents m roots at real value x
+ * Denoted as RC(x, m)
+ */
+class RealCluster {
+    constructor(id, x, multiplicity) {
+        this.id = id;
+        this.type = 'real';
+        this.x = x;                      // Position on real axis
+        this.multiplicity = multiplicity; // m ≥ 1
+
+        // Validate
+        if (multiplicity < 1) {
+            throw new Error('Real cluster multiplicity must be >= 1');
+        }
+    }
+
+    /**
+     * Get the degree contribution of this cluster
+     */
+    getDegreeContribution() {
+        return this.multiplicity;
+    }
+
+    /**
+     * Clone this cluster with optional overrides
+     */
+    clone(overrides = {}) {
+        return new RealCluster(
+            overrides.id || this.id,
+            overrides.x !== undefined ? overrides.x : this.x,
+            overrides.multiplicity || this.multiplicity
+        );
+    }
+
+    /**
+     * String representation for debugging
+     */
+    toString() {
+        return `RC(${this.x.toFixed(3)}, ${this.multiplicity})`;
+    }
+}
+
+/**
+ * Conjugate Pair Cluster - represents k pairs at a±bi
+ * Denoted as CPC(a, b, k) representing 2k total roots
+ */
+class ConjugatePairCluster {
+    constructor(id, real, imag, pairs) {
+        this.id = id;
+        this.type = 'conjugate';
+        this.real = real;                // Real part a
+        this.imag = Math.abs(imag);      // Imaginary part b (ALWAYS stored as positive)
+        this.pairs = pairs;              // Number of pairs k ≥ 1
+
+        // Validate
+        if (pairs < 1) {
+            throw new Error('Conjugate pair cluster must have >= 1 pair');
+        }
+        if (this.imag <= 0) {
+            throw new Error('Conjugate pair cluster must have positive imaginary part');
+        }
+    }
+
+    /**
+     * Get the degree contribution of this cluster (2k for k pairs)
+     */
+    getDegreeContribution() {
+        return 2 * this.pairs;
+    }
+
+    /**
+     * Get upper half position (positive imaginary)
+     */
+    getUpperHalf() {
+        return { x: this.real, y: this.imag };
+    }
+
+    /**
+     * Get lower half position (negative imaginary)
+     */
+    getLowerHalf() {
+        return { x: this.real, y: -this.imag };
+    }
+
+    /**
+     * Clone this cluster with optional overrides
+     */
+    clone(overrides = {}) {
+        return new ConjugatePairCluster(
+            overrides.id || this.id,
+            overrides.real !== undefined ? overrides.real : this.real,
+            overrides.imag !== undefined ? overrides.imag : this.imag,
+            overrides.pairs || this.pairs
+        );
+    }
+
+    /**
+     * String representation for debugging
+     */
+    toString() {
+        return `CPC(${this.real.toFixed(3)}, ${this.imag.toFixed(3)}, ${this.pairs})`;
+    }
+}
+
+/**
+ * Cluster Registry - manages all clusters and enforces invariants
+ * Section 2.3 of specification
+ */
+class ClusterRegistry {
+    constructor() {
+        this.clusters = new Map();
+        this.nextId = 1;
+    }
+
+    /**
+     * Add a cluster to the registry
+     */
+    addCluster(cluster) {
+        // Ensure unique ID
+        if (!cluster.id) {
+            cluster.id = `cluster_${this.nextId++}`;
+        }
+
+        this.clusters.set(cluster.id, cluster);
+        return cluster;
+    }
+
+    /**
+     * Remove a cluster from the registry
+     */
+    removeCluster(clusterId) {
+        return this.clusters.delete(clusterId);
+    }
+
+    /**
+     * Get a cluster by ID
+     */
+    getCluster(clusterId) {
+        return this.clusters.get(clusterId);
+    }
+
+    /**
+     * Clear all clusters
+     */
+    clear() {
+        this.clusters.clear();
+        this.nextId = 1;
+    }
+
+    /**
+     * Get total degree (sum of all multiplicities)
+     * This is a core invariant that must be preserved
+     */
+    getTotalDegree() {
+        let degree = 0;
+        for (const cluster of this.clusters.values()) {
+            degree += cluster.getDegreeContribution();
+        }
+        return degree;
+    }
+
+    /**
+     * Find all real clusters with at least the specified multiplicity
+     */
+    findRealClustersWithMultiplicity(minMultiplicity) {
+        const results = [];
+        for (const cluster of this.clusters.values()) {
+            if (cluster.type === 'real' && cluster.multiplicity >= minMultiplicity) {
+                results.push(cluster);
+            }
+        }
+        return results;
+    }
+
+    /**
+     * Find all conjugate pair clusters with at least the specified pairs
+     */
+    findCPCWithPairs(minPairs) {
+        const results = [];
+        for (const cluster of this.clusters.values()) {
+            if (cluster.type === 'conjugate' && cluster.pairs >= minPairs) {
+                results.push(cluster);
+            }
+        }
+        return results;
+    }
+
+    /**
+     * Validate all invariants
+     */
+    validateInvariants() {
+        const errors = [];
+
+        for (const cluster of this.clusters.values()) {
+            if (cluster.type === 'real') {
+                if (cluster.multiplicity < 1) {
+                    errors.push(`RC ${cluster.id} has invalid multiplicity: ${cluster.multiplicity}`);
+                }
+            } else if (cluster.type === 'conjugate') {
+                if (cluster.pairs < 1) {
+                    errors.push(`CPC ${cluster.id} has invalid pairs: ${cluster.pairs}`);
+                }
+                if (cluster.imag <= 0) {
+                    errors.push(`CPC ${cluster.id} has non-positive imaginary: ${cluster.imag}`);
+                }
+            } else {
+                errors.push(`Unknown cluster type: ${cluster.type}`);
+            }
+        }
+
+        return errors;
+    }
+
+    /**
+     * Get a summary of all clusters for debugging
+     */
+    getSummary() {
+        const summary = {
+            totalDegree: this.getTotalDegree(),
+            clusterCount: this.clusters.size,
+            realClusters: [],
+            conjugatePairs: []
+        };
+
+        for (const cluster of this.clusters.values()) {
+            if (cluster.type === 'real') {
+                summary.realClusters.push(cluster.toString());
+            } else {
+                summary.conjugatePairs.push(cluster.toString());
+            }
+        }
+
+        return summary;
+    }
+}
+
+// ============================================================================
+// PHASE 2: OPERATIONS (Sections 3-4 of v5.0 specification)
+// ============================================================================
+
+/**
+ * Constants from Section 3.1 and 5.1 - SINGLE SOURCE OF TRUTH
+ */
+const Tolerances = {
+    pixels: {
+        selection: 15,       // Click detection radius
+        merge: 10,          // Merge trigger distance
+        pairLiftMin: 20,    // Minimum pixels for pair lift
+        peelMin: 10,        // Minimum pixels for peel
+        minMove: 1          // Minimum movement to register
+    }
+};
+
+// CRITICAL: Single unified axis snap definition
+const AxisSnap = {
+    enter: 2,   // Pixels to snap to real axis
+    exit: 5     // Pixels to leave real axis (hysteresis)
+};
+
+/**
+ * Main operations class implementing Sections 3-4 of v5.0
+ */
+class ClusterOperations {
+    constructor(registry) {
+        this.registry = registry;
+    }
+
+    /**
+     * Section 3.3 - Pair Lift Operation
+     * RC(x, m) → RC(x, m-2) + CPC(x, |Δy_world|, 1)
+     * Precondition: m ≥ 2
+     */
+    liftPair(realCluster, deltaY) {
+        if (realCluster.type !== 'real') {
+            throw new Error('liftPair only operates on real clusters');
+        }
+
+        if (realCluster.multiplicity < 2) {
+            throw new Error('Need at least 2 real roots to lift a pair');
+        }
+
+        const absImag = Math.abs(deltaY);
+        if (absImag <= 0) {
+            throw new Error('Cannot lift with zero imaginary part');
+        }
+
+        // Store initial degree for verification
+        const initialDegree = this.registry.getTotalDegree();
+
+        // Create the new CPC at the same x position
+        const newCPC = new ConjugatePairCluster(
+            null,  // Auto-assign ID
+            realCluster.x,
+            absImag,
+            1  // Single pair
+        );
+
+        // Add the new CPC to registry
+        this.registry.addCluster(newCPC);
+
+        // Reduce the real cluster multiplicity
+        if (realCluster.multiplicity === 2) {
+            // Remove the real cluster entirely
+            this.registry.removeCluster(realCluster.id);
+        } else {
+            // Reduce multiplicity by 2
+            realCluster.multiplicity -= 2;
+        }
+
+        // Verify degree preservation
+        const finalDegree = this.registry.getTotalDegree();
+        if (initialDegree !== finalDegree) {
+            throw new Error(`Degree violation in liftPair: ${initialDegree} → ${finalDegree}`);
+        }
+
+        return {
+            removedRC: realCluster.multiplicity === 0,
+            newCPC: newCPC,
+            remainingMultiplicity: realCluster.multiplicity
+        };
+    }
+
+    /**
+     * Section 3.3 - Pair Landing Operation
+     * CPC(a, b, k) → RC(a, 2k)
+     */
+    landPair(cpcCluster) {
+        if (cpcCluster.type !== 'conjugate') {
+            throw new Error('landPair only operates on conjugate pair clusters');
+        }
+
+        // Store initial degree for verification
+        const initialDegree = this.registry.getTotalDegree();
+
+        // Check if there's already a real cluster at this position
+        const existingRC = this.findRealClusterAt(cpcCluster.real, Tolerances.pixels.merge);
+
+        if (existingRC) {
+            // Merge with existing: RC(a, m) + RC(a, 2k) → RC(a, m + 2k)
+            existingRC.multiplicity += 2 * cpcCluster.pairs;
+            this.registry.removeCluster(cpcCluster.id);
+
+            // Verify degree preservation
+            const finalDegree = this.registry.getTotalDegree();
+            if (initialDegree !== finalDegree) {
+                throw new Error(`Degree violation in landPair merge: ${initialDegree} → ${finalDegree}`);
+            }
+
+            return {
+                mergedWithExisting: true,
+                resultCluster: existingRC
+            };
+        } else {
+            // Create new real cluster
+            const newRC = new RealCluster(
+                null,  // Auto-assign ID
+                cpcCluster.real,
+                2 * cpcCluster.pairs  // 2k roots
+            );
+
+            this.registry.addCluster(newRC);
+            this.registry.removeCluster(cpcCluster.id);
+
+            // Verify degree preservation
+            const finalDegree = this.registry.getTotalDegree();
+            if (initialDegree !== finalDegree) {
+                throw new Error(`Degree violation in landPair: ${initialDegree} → ${finalDegree}`);
+            }
+
+            return {
+                mergedWithExisting: false,
+                resultCluster: newRC
+            };
+        }
+    }
+
+    /**
+     * Section 4.2 - Peel Operation for Real Clusters
+     * RC(x, m) → RC(x, 1) + RC(x, m-1)
+     */
+    peelReal(realCluster, targetX) {
+        if (realCluster.type !== 'real') {
+            throw new Error('peelReal only operates on real clusters');
+        }
+
+        if (realCluster.multiplicity === 1) {
+            return null;  // Cannot peel from single root
+        }
+
+        // Store initial degree for verification
+        const initialDegree = this.registry.getTotalDegree();
+
+        // Create new single root at target position
+        const peeledRoot = new RealCluster(
+            null,  // Auto-assign ID
+            targetX,
+            1
+        );
+
+        this.registry.addCluster(peeledRoot);
+
+        // Reduce original cluster
+        if (realCluster.multiplicity === 2) {
+            // Leave single root at original position
+            realCluster.multiplicity = 1;
+        } else {
+            // Reduce by 1
+            realCluster.multiplicity -= 1;
+        }
+
+        // Verify degree preservation
+        const finalDegree = this.registry.getTotalDegree();
+        if (initialDegree !== finalDegree) {
+            throw new Error(`Degree violation in peelReal: ${initialDegree} → ${finalDegree}`);
+        }
+
+        return {
+            peeledCluster: peeledRoot,
+            originalMultiplicity: realCluster.multiplicity
+        };
+    }
+
+    /**
+     * Section 4.2 - Peel Operation for Conjugate Pairs
+     * CPC(a, b, k) → CPC(a, b, 1) + CPC(a, b, k-1)
+     */
+    peelConjugatePair(cpcCluster, targetReal, targetImag) {
+        if (cpcCluster.type !== 'conjugate') {
+            throw new Error('peelConjugatePair only operates on conjugate clusters');
+        }
+
+        if (cpcCluster.pairs === 1) {
+            return null;  // Cannot peel from single pair
+        }
+
+        // Store initial degree for verification
+        const initialDegree = this.registry.getTotalDegree();
+
+        // Create new single pair at target position
+        const peeledPair = new ConjugatePairCluster(
+            null,  // Auto-assign ID
+            targetReal,
+            Math.abs(targetImag),  // Always store as positive
+            1
+        );
+
+        this.registry.addCluster(peeledPair);
+
+        // Reduce original cluster
+        cpcCluster.pairs -= 1;
+
+        // Verify degree preservation
+        const finalDegree = this.registry.getTotalDegree();
+        if (initialDegree !== finalDegree) {
+            throw new Error(`Degree violation in peelConjugatePair: ${initialDegree} → ${finalDegree}`);
+        }
+
+        return {
+            peeledCluster: peeledPair,
+            originalPairs: cpcCluster.pairs
+        };
+    }
+
+    /**
+     * Section 3.4 - Merge Real Clusters
+     * Uses weighted mean: x̄ = (m₁x₁ + m₂x₂)/(m₁ + m₂)
+     */
+    mergeRealClusters(rc1, rc2) {
+        if (rc1.type !== 'real' || rc2.type !== 'real') {
+            throw new Error('mergeRealClusters only operates on real clusters');
+        }
+
+        // Store initial degree for verification
+        const initialDegree = this.registry.getTotalDegree();
+
+        // Calculate weighted mean position
+        const totalMult = rc1.multiplicity + rc2.multiplicity;
+        const weightedX = (rc1.multiplicity * rc1.x + rc2.multiplicity * rc2.x) / totalMult;
+
+        // Update first cluster with merged properties
+        rc1.x = weightedX;
+        rc1.multiplicity = totalMult;
+
+        // Remove second cluster
+        this.registry.removeCluster(rc2.id);
+
+        // Verify degree preservation
+        const finalDegree = this.registry.getTotalDegree();
+        if (initialDegree !== finalDegree) {
+            throw new Error(`Degree violation in mergeRealClusters: ${initialDegree} → ${finalDegree}`);
+        }
+
+        return rc1;
+    }
+
+    /**
+     * Section 6.2 - Merge Conjugate Pair Clusters
+     * Uses weighted mean for both real and imaginary parts
+     */
+    mergeConjugatePairs(cpc1, cpc2) {
+        if (cpc1.type !== 'conjugate' || cpc2.type !== 'conjugate') {
+            throw new Error('mergeConjugatePairs only operates on conjugate clusters');
+        }
+
+        // Store initial degree for verification
+        const initialDegree = this.registry.getTotalDegree();
+
+        // Calculate weighted mean position
+        const totalPairs = cpc1.pairs + cpc2.pairs;
+        const weightedReal = (cpc1.pairs * cpc1.real + cpc2.pairs * cpc2.real) / totalPairs;
+        const weightedImag = (cpc1.pairs * cpc1.imag + cpc2.pairs * cpc2.imag) / totalPairs;
+
+        // Update first cluster with merged properties
+        cpc1.real = weightedReal;
+        cpc1.imag = Math.abs(weightedImag);  // Always positive
+        cpc1.pairs = totalPairs;
+
+        // Remove second cluster
+        this.registry.removeCluster(cpc2.id);
+
+        // Verify degree preservation
+        const finalDegree = this.registry.getTotalDegree();
+        if (initialDegree !== finalDegree) {
+            throw new Error(`Degree violation in mergeConjugatePairs: ${initialDegree} → ${finalDegree}`);
+        }
+
+        return cpc1;
+    }
+
+    /**
+     * Section 3.4 - Calculate landing position for merge
+     */
+    calculateLandingPosition(cluster1, cluster2) {
+        if (cluster1.type === 'real' && cluster2.type === 'real') {
+            // Real + Real: weighted mean
+            const totalMult = cluster1.multiplicity + cluster2.multiplicity;
+            return {
+                x: (cluster1.multiplicity * cluster1.x + cluster2.multiplicity * cluster2.x) / totalMult,
+                y: 0
+            };
+        } else if (cluster1.type === 'conjugate' && cluster2.type === 'conjugate') {
+            // Complex + Complex: weighted mean of both components
+            const totalPairs = cluster1.pairs + cluster2.pairs;
+            return {
+                x: (cluster1.pairs * cluster1.real + cluster2.pairs * cluster2.real) / totalPairs,
+                y: (cluster1.pairs * cluster1.imag + cluster2.pairs * cluster2.imag) / totalPairs
+            };
+        } else {
+            throw new Error('Cannot calculate landing for mixed cluster types');
+        }
+    }
+
+    /**
+     * Check if a CPC should snap to real axis (Section 5.3)
+     * VISUAL ONLY during drag - actual conversion on release
+     */
+    checkAxisProximity(cpcCluster, pixelScale) {
+        if (cpcCluster.type !== 'conjugate') {
+            return false;
+        }
+
+        const pixelDistance = Math.abs(cpcCluster.imag) * pixelScale;
+        return pixelDistance < AxisSnap.enter;
+    }
+
+    /**
+     * Helper: Find real cluster at position within tolerance
+     */
+    findRealClusterAt(x, pixelTolerance) {
+        for (const cluster of this.registry.clusters.values()) {
+            if (cluster.type === 'real') {
+                // This would need pixel scaling in real implementation
+                if (Math.abs(cluster.x - x) < pixelTolerance / 50) {  // Simple scaling
+                    return cluster;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Check if two clusters should merge based on pixel distance
+     */
+    shouldMerge(cluster1, cluster2, pixelScale) {
+        if (cluster1.type !== cluster2.type) {
+            return false;  // Can't merge different types
+        }
+
+        if (cluster1.type === 'real') {
+            const pixelDist = Math.abs(cluster1.x - cluster2.x) * pixelScale;
+            return pixelDist < Tolerances.pixels.merge;
+        } else {
+            // For CPC: both halves must be within threshold (Section 6.2)
+            const upperDist = this.distance2D(
+                cluster1.real, cluster1.imag,
+                cluster2.real, cluster2.imag
+            ) * pixelScale;
+
+            const lowerDist = this.distance2D(
+                cluster1.real, -cluster1.imag,
+                cluster2.real, -cluster2.imag
+            ) * pixelScale;
+
+            return upperDist < Tolerances.pixels.merge && lowerDist < Tolerances.pixels.merge;
+        }
+    }
+
+    /**
+     * Helper: 2D distance calculation
+     */
+    distance2D(x1, y1, x2, y2) {
+        return Math.sqrt((x2 - x1) ** 2 + (y2 - y1) ** 2);
+    }
+}

@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Comprehensive Test Runner</title>
+    <style>
+        body {
+            font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+            background: #1a1a1a;
+            color: #00ff00;
+            margin: 0;
+            padding: 20px;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: #000;
+            padding: 20px;
+            border-radius: 8px;
+            border: 1px solid #333;
+            box-shadow: 0 0 20px rgba(0, 255, 0, 0.1);
+        }
+
+        h1 {
+            color: #00ffff;
+            text-align: center;
+            margin-bottom: 20px;
+            text-shadow: 0 0 10px rgba(0, 255, 255, 0.5);
+        }
+
+        #console {
+            background: #0a0a0a;
+            border: 2px solid #333;
+            border-radius: 8px;
+            padding: 20px;
+            height: 600px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            font-family: inherit;
+        }
+
+        .controls {
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        button {
+            background: #333;
+            color: #00ff00;
+            border: 2px solid #555;
+            padding: 10px 20px;
+            margin: 0 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 14px;
+            transition: all 0.3s ease;
+        }
+
+        button:hover {
+            background: #555;
+            border-color: #777;
+            box-shadow: 0 0 10px rgba(0, 255, 0, 0.3);
+        }
+
+        button:active {
+            background: #222;
+        }
+
+        .status {
+            text-align: center;
+            margin: 10px 0;
+            font-weight: bold;
+        }
+
+        .success { color: #00ff00; }
+        .error { color: #ff0000; }
+        .warning { color: #ffff00; }
+        .info { color: #00ffff; }
+
+        /* Scrollbar styling */
+        #console::-webkit-scrollbar {
+            width: 12px;
+        }
+
+        #console::-webkit-scrollbar-track {
+            background: #1a1a1a;
+        }
+
+        #console::-webkit-scrollbar-thumb {
+            background: #333;
+            border-radius: 6px;
+        }
+
+        #console::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧪 Polynomial Project - Comprehensive Test Runner</h1>
+
+        <div class="controls">
+            <button onclick="runTests()">🚀 Run All Tests</button>
+            <button onclick="clearConsole()">🗑️ Clear Console</button>
+            <button onclick="runVanHoeijOnly()">⚡ Van Hoeij Only</button>
+            <button onclick="runPerformanceTests()">📊 Performance Tests</button>
+        </div>
+
+        <div class="status" id="status">Ready to run tests...</div>
+
+        <div id="console">Click "Run All Tests" to start the comprehensive test suite...</div>
+    </div>
+
+    <!-- Load all required scripts -->
+    <script src="scripts/van-hoeij-lll.js"></script>
+    <script src="scripts/polynomial.js"></script>
+    <script src="scripts/rational-function.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjs@12.4.0/lib/browser/math.min.js"></script>
+
+    <script>
+        const consoleDiv = document.getElementById('console');
+        const statusDiv = document.getElementById('status');
+
+        // Override console.log to capture output
+        const originalLog = console.log;
+        const originalError = console.error;
+        const originalWarn = console.warn;
+
+        function appendToConsole(message, type = 'log') {
+            const timestamp = new Date().toLocaleTimeString();
+            let colorClass = '';
+            let prefix = '';
+
+            switch(type) {
+                case 'error':
+                    colorClass = 'error';
+                    prefix = '❌ ';
+                    break;
+                case 'warn':
+                    colorClass = 'warning';
+                    prefix = '⚠️ ';
+                    break;
+                case 'success':
+                    colorClass = 'success';
+                    prefix = '✅ ';
+                    break;
+                case 'info':
+                    colorClass = 'info';
+                    prefix = 'ℹ️ ';
+                    break;
+                default:
+                    colorClass = '';
+                    prefix = '';
+            }
+
+            const span = document.createElement('span');
+            span.className = colorClass;
+            span.textContent = `[${timestamp}] ${prefix}${message}\n`;
+
+            consoleDiv.appendChild(span);
+            consoleDiv.scrollTop = consoleDiv.scrollHeight;
+        }
+
+        console.log = function(message) {
+            originalLog(message);
+            appendToConsole(message, 'log');
+        };
+
+        console.error = function(message) {
+            originalError(message);
+            appendToConsole(message, 'error');
+        };
+
+        console.warn = function(message) {
+            originalWarn(message);
+            appendToConsole(message, 'warn');
+        };
+
+        function clearConsole() {
+            consoleDiv.innerHTML = '';
+            statusDiv.textContent = 'Console cleared. Ready for new tests...';
+            statusDiv.className = 'status';
+        }
+
+        function setStatus(message, type = 'info') {
+            statusDiv.textContent = message;
+            statusDiv.className = `status ${type}`;
+        }
+
+        async function runTests() {
+            clearConsole();
+            setStatus('Running comprehensive tests...', 'info');
+
+            try {
+                // Load and execute the test script
+                const response = await fetch('comprehensive-test.js');
+                const testScript = await response.text();
+
+                // Execute the test script
+                eval(testScript);
+
+                setStatus('All tests completed successfully!', 'success');
+            } catch (error) {
+                console.error(`Test execution failed: ${error.message}`);
+                setStatus('Test execution failed - see console for details', 'error');
+            }
+        }
+
+        async function runVanHoeijOnly() {
+            clearConsole();
+            setStatus('Running Van Hoeij LLL tests only...', 'info');
+
+            try {
+                if (typeof VanHoeijLLL === 'undefined') {
+                    throw new Error('VanHoeijLLL not loaded');
+                }
+
+                console.log('🚀 Van Hoeij LLL Algorithm - Focused Test Suite\n');
+
+                const vanHoeij = new VanHoeijLLL();
+                const testCases = [
+                    { name: "Cubic", coeffs: [1, -6, 11, -6], expected: "(x-1)(x-2)(x-3)" },
+                    { name: "Quartic", coeffs: [1, 0, -10, 0, 9], expected: "(x²-1)(x²-9)" },
+                    { name: "Quintic with multiplicities", coeffs: [1, -16, 96, -272, 368, -192], expected: "(x-2)³(x-4)(x-6)" },
+                    { name: "High degree", coeffs: [2, -3, 0, 1, -2, 1], expected: "Mixed factors" },
+                    { name: "Irreducible", coeffs: [1, 0, 1], expected: "x² + 1 (irreducible)" }
+                ];
+
+                let totalTime = 0;
+                let successCount = 0;
+
+                for (let test of testCases) {
+                    console.log(`Testing ${test.name}: [${test.coeffs.join(', ')}]`);
+                    console.log(`Expected: ${test.expected}`);
+
+                    const start = performance.now();
+                    const result = vanHoeij.factorPolynomial([...test.coeffs]);
+                    const end = performance.now();
+                    const duration = end - start;
+
+                    totalTime += duration;
+
+                    if (result.success) {
+                        successCount++;
+                        console.log(`✅ SUCCESS in ${duration.toFixed(2)}ms`);
+
+                        if (result.irreducible) {
+                            console.log(`   Result: Irreducible polynomial`);
+                        } else if (result.factors) {
+                            console.log(`   Factors (${result.factors.length}): ${result.factors.map(f => `[${f.join(',')}]`).join(' ')}`);
+                        }
+                    } else {
+                        console.log(`❌ FAILED: ${result.error}`);
+                    }
+                    console.log('');
+                }
+
+                console.log(`📊 Results: ${successCount}/${testCases.length} tests passed`);
+                console.log(`⏱️ Total time: ${totalTime.toFixed(2)}ms`);
+                console.log(`🚀 Average time per test: ${(totalTime / testCases.length).toFixed(2)}ms`);
+
+                setStatus(`Van Hoeij tests: ${successCount}/${testCases.length} passed in ${totalTime.toFixed(0)}ms`, 'success');
+
+            } catch (error) {
+                console.error(`Van Hoeij test failed: ${error.message}`);
+                setStatus('Van Hoeij tests failed', 'error');
+            }
+        }
+
+        async function runPerformanceTests() {
+            clearConsole();
+            setStatus('Running performance tests...', 'info');
+
+            try {
+                console.log('🏃‍♂️ Performance Test Suite\n');
+
+                // Test different polynomial degrees
+                const degrees = [3, 5, 8, 10, 12];
+
+                for (let degree of degrees) {
+                    // Generate a polynomial of given degree with some structure
+                    const coeffs = Array(degree + 1).fill(0);
+                    coeffs[0] = 1; // Leading coefficient
+                    for (let i = 1; i <= degree; i++) {
+                        coeffs[i] = Math.floor(Math.random() * 10 - 5); // Random coefficients
+                    }
+
+                    console.log(`Testing degree ${degree} polynomial...`);
+
+                    // Test Van Hoeij
+                    if (typeof VanHoeijLLL !== 'undefined') {
+                        const vanHoeij = new VanHoeijLLL();
+                        const start = performance.now();
+                        const result = vanHoeij.factorPolynomial([...coeffs]);
+                        const end = performance.now();
+
+                        console.log(`  Van Hoeij: ${(end - start).toFixed(2)}ms - ${result.success ? 'SUCCESS' : 'FAILED'}`);
+                    }
+
+                    // Test Durand-Kerner if available
+                    if (typeof PolynomialMath !== 'undefined') {
+                        const start = performance.now();
+                        const roots = PolynomialMath.findAllRoots([...coeffs]);
+                        const end = performance.now();
+
+                        console.log(`  Durand-Kerner: ${(end - start).toFixed(2)}ms - Found ${roots.length} roots`);
+                    }
+
+                    console.log('');
+                }
+
+                setStatus('Performance tests completed!', 'success');
+
+            } catch (error) {
+                console.error(`Performance test failed: ${error.message}`);
+                setStatus('Performance tests failed', 'error');
+            }
+        }
+
+        // Initialize
+        window.addEventListener('load', () => {
+            appendToConsole('Test runner initialized successfully!', 'success');
+            appendToConsole('All required scripts loaded:', 'info');
+            appendToConsole(`- VanHoeijLLL: ${typeof VanHoeijLLL !== 'undefined' ? '✅' : '❌'}`, 'info');
+            appendToConsole(`- PolynomialMath: ${typeof PolynomialMath !== 'undefined' ? '✅' : '❌'}`, 'info');
+            appendToConsole(`- RationalFunction: ${typeof RationalFunction !== 'undefined' ? '✅' : '❌'}`, 'info');
+            appendToConsole(`- math.js: ${typeof math !== 'undefined' ? '✅' : '❌'}`, 'info');
+            appendToConsole('', 'info');
+        });
+    </script>
+</body>
+</html>

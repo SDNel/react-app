@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>FunctionVisualizer – Proper Phase 1–4 Integration</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    html, body { height: 100%; margin: 0; background:#1a1a1a; color:#fff; font-family: Menlo, Monaco, monospace; }
+    .container { display: flex; height: calc(100% - 70px); }
+    .pane { flex: 1; position: relative; border-right: 1px solid #333; }
+    .pane:last-child { border-right: none; }
+    canvas { width: 100%; height: 100%; background:#0a0a0a; display:block; }
+    .label { position:absolute; top:10px; left:10px; padding:6px 10px; border-radius:4px; background:rgba(33,150,243,.15); font-size:12px; }
+    .controls { height: 70px; display:flex; align-items:center; justify-content:center; gap:10px; border-top:1px solid #333; background:#111; }
+    button { background:#2196F3; border:0; color:#fff; padding:8px 14px; border-radius:4px; cursor:pointer; font:12px Menlo, Monaco, monospace; }
+    button:hover { background:#1976D2; }
+    .info { position:absolute; top:10px; right:10px; background:rgba(0,0,0,.65); padding:8px 10px; border-radius:4px; font-size:11px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="pane">
+      <div class="label">Complex Plane</div>
+      <canvas id="complexCanvas"></canvas>
+    </div>
+    <div class="pane">
+      <div class="label">Real Graph</div>
+      <canvas id="realCanvas"></canvas>
+    </div>
+  </div>
+  <div class="controls">
+    <button id="addReal">Add Real Root</button>
+    <button id="addComplex">Add Complex Pair</button>
+    <button id="clear">Clear All</button>
+    <button id="fit">Fit</button>
+    <button id="undo">Undo</button>
+    <button id="redo">Redo</button>
+    <button id="shortcuts">Shortcuts</button>
+    <button id="factorize">Factorize</button>
+    <button id="diagnostics">Diagnostics</button>
+    <label style="margin-left:8px; display:flex; align-items:center; gap:6px;">
+      <input type="checkbox" id="toggleVanHoeij" />
+      Use van Hoeij (LLL)
+    </label>
+    <button id="save">Save</button>
+    <button id="load">Load</button>
+    <input id="loadFile" type="file" accept="application/json" style="display:none" />
+    <label style="margin-left:16px; display:flex; align-items:center; gap:6px;">
+      <input type="checkbox" id="toggleMergeHints" checked />
+      Merge hints
+    </label>
+    <label style="margin-left:8px; display:flex; align-items:center; gap:6px;">
+      <input type="checkbox" id="toggleModeBadges" checked />
+      Mode badges
+    </label>
+    <label style="margin-left:8px; display:flex; align-items:center; gap:6px;">
+      <input type="checkbox" id="toggleOverlapSep" />
+      Overlap separation
+    </label>
+    <label style="margin-left:8px; display:flex; align-items:center; gap:6px;">
+      <input type="checkbox" id="toggleAxes" checked />
+      Axes
+    </label>
+    <label style="margin-left:8px; display:flex; align-items:center; gap:6px;">
+      <input type="checkbox" id="toggleGrid" checked />
+      Grid
+    </label>
+    <label style="margin-left:8px; display:flex; align-items:center; gap:6px;">
+      <input type="checkbox" id="toggleCursorReadout" checked />
+      Cursor readout
+    </label>
+    <label style="margin-left:8px; display:flex; align-items:center; gap:6px;">
+      <input type="checkbox" id="toggleCrosshair" checked />
+      Crosshair
+    </label>
+    <label style="margin-left:12px; display:flex; align-items:center; gap:6px;">
+      Graph‑Locked:
+      <select id="selectGraphLockedMode" style="padding:4px 6px; font:12px Menlo, Monaco, monospace;">
+        <option value="a" selected>At x=a (default)</option>
+        <option value="extremum">Nearest extremum</option>
+      </select>
+    </label>
+    <label style="margin-left:8px; display:flex; align-items:center; gap:6px;">
+      <input type="checkbox" id="toggleTickSnap" />
+      Tick Snap
+    </label>
+    <label style="margin-left:8px; display:flex; align-items:center; gap:6px;">
+      <input type="checkbox" id="toggleEquation" checked />
+      Equation overlay
+    </label>
+    <label style="margin-left:8px; display:flex; align-items:center; gap:6px;">
+      <input type="checkbox" id="toggleSplitComplex" />
+      Split complex factors
+    </label>
+  </div>
+
+  <!-- Split path: model/ops then controller-only -->
+  <script src="../src/core/model-and-operations.js"></script>
+  <script src="../src/core/gesture-controller.js"></script>
+
+  <!-- New Phase 4 canvas visualization bundle + factorization -->
+  <script src="../src/viz/viz-bundle.js"></script>
+  <script src="../src/core/polynomial/factorization.js"></script>
+
+  <script>
+    // Mirrors our proper-integration test initialization. :contentReference[oaicite:4]{index=4}
+    const app = {
+      init() {
+        this.registry   = new ClusterRegistry();
+        this.operations = new ClusterOperations(this.registry);
+        this.controller = new GestureController(this.registry, this.operations);
+
+        // viewport
+        this.controller.setPixelScale(50);
+        this.controller.setViewportOffset(400, 300);
+
+        // Tick Snap can be toggled via UI; default is off unless persisted
+
+        const complexCanvas = document.getElementById('complexCanvas');
+        const realCanvas    = document.getElementById('realCanvas');
+
+        // Phase 4 engine (canvas)
+        this.viz = new FunctionViz.VisualizationEngine(
+          complexCanvas, realCanvas, this.controller, this.registry,
+          { performanceBudget: 100, debugViewports: false, graphLockedMode: 'a' } // ms
+        );
+
+        // seed some roots
+        this.registry.addCluster(new RealCluster(null, -2, 1));
+        this.registry.addCluster(new RealCluster(null,  2, 1));
+        this.registry.addCluster(new ConjugatePairCluster(null, 0, 1.5, 1));
+
+        // UI buttons
+        document.getElementById('addReal').onclick = () => {
+          const x = (Math.random() - 0.5) * 4;
+          this.registry.addCluster(new RealCluster(null, x, 1));
+        };
+        document.getElementById('addComplex').onclick = () => {
+          const a = (Math.random() - 0.5) * 3, b = Math.random() * 2 + 0.5;
+          this.registry.addCluster(new ConjugatePairCluster(null, a, b, 1));
+        };
+        document.getElementById('clear').onclick = () => {
+          app.registry.clear(); // viz listens via observer; no manual refresh needed
+        };
+        const undoBtn = document.getElementById('undo');
+        const redoBtn = document.getElementById('redo');
+        const fitBtn  = document.getElementById('fit');
+        const factBtn = document.getElementById('factorize');
+        const vhToggle = document.getElementById('toggleVanHoeij');
+        undoBtn.onclick = () => { app.viz.handleUndo(); updateHistoryButtons(); };
+        redoBtn.onclick = () => { app.viz.handleRedo(); updateHistoryButtons(); };
+
+        function updateHistoryButtons() {
+          const hasUndo = typeof app.controller.hasUndo === 'function' ? app.controller.hasUndo() : (app.controller.undoStack && app.controller.undoStack.length>0);
+          const hasRedo = typeof app.controller.hasRedo === 'function' ? app.controller.hasRedo() : (app.controller.redoStack && app.controller.redoStack.length>0);
+          undoBtn.disabled = !hasUndo;
+          redoBtn.disabled = !hasRedo;
+        }
+
+        // Fit button: uses complex canvas size
+        fitBtn.onclick = () => {
+          const rect = complexCanvas.getBoundingClientRect();
+          app.controller.autoFit(40, { width: rect.width, height: rect.height });
+        };
+
+        // Factorization diagnostics button
+        function ensureVHLoaded(cb){
+          if (window.VanHoeijLLL) { cb(); return; }
+          const id = 'vh-script';
+          if (document.getElementById(id)) { document.getElementById(id).addEventListener('load', cb); return; }
+          const s = document.createElement('script');
+          s.id = id;
+          s.src = '../external/pro-sources/van-hoeij-lll.js';
+          s.onload = cb;
+          s.onerror = () => { console.warn('Van Hoeij LLL failed to load; falling back to numeric factors.'); cb(); };
+          document.body.appendChild(s);
+        }
+
+        factBtn.onclick = () => {
+          const run = () => {
+            try {
+              const useVH = !!vhToggle.checked;
+              const res = (FunctionViz.factorization || FunctionViz).factorizeFromClusters(app.registry, { useVanHoeij: useVH });
+              console.log('[Factorization]', res);
+              if (useVH && res.kernel !== 'van-hoeij-lll') {
+                console.warn('Van Hoeij not available or returned no factors; showing numeric factors instead.');
+              }
+            } catch (e) {
+              console.error('Factorization failed:', e);
+            }
+          };
+          if (vhToggle.checked && !window.VanHoeijLLL) ensureVHLoaded(run); else run();
+        };
+
+        // Diagnostics: dump registry clusters and polynomial
+        document.getElementById('diagnostics').onclick = () => {
+          try {
+            const clusters = Array.from(app.registry.clusters.values()).map(c => (
+              c.type==='real' ? { id:c.id, type:'RC', x:c.x, m:c.multiplicity }
+                              : { id:c.id, type:'CPC', a:c.real, b:c.imag, k:c.pairs }
+            ));
+            console.log('[Diagnostics] registry', clusters);
+            const coeffs = app.viz.poly && app.viz.poly.coefficients; console.log('[Diagnostics] coefficients (asc)', coeffs);
+          } catch (e) { console.error('Diagnostics error:', e); }
+        };
+
+        // Subscribe to updates via viz hooks so buttons refresh on drag end too
+        app.viz.setUIHooks({ onHistoryChange: () => updateHistoryButtons() });
+        // Initial state and after seeding
+        updateHistoryButtons();
+
+        // Save/Load scene (snapshot + viewport)
+        document.getElementById('save').onclick = () => {
+          const scene = {
+            version: 1,
+            viewport: { pixelScale: this.controller.pixelScale, viewportOffset: this.controller.viewportOffset },
+            snapshot: this.registry.createSnapshot()
+          };
+          const blob = new Blob([JSON.stringify(scene, null, 2)], { type: 'application/json' });
+          const a = document.createElement('a');
+          const ts = new Date().toISOString().replace(/[:.]/g, '-');
+          a.href = URL.createObjectURL(blob);
+          a.download = `functionviz-scene-${ts}.json`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(a.href);
+        };
+        document.getElementById('load').onclick = () => document.getElementById('loadFile').click();
+        document.getElementById('loadFile').onchange = async (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          try {
+            const text = await file.text();
+            const data = JSON.parse(text);
+            if (!data || !data.snapshot || !Array.isArray(data.snapshot.items)) {
+              alert('Invalid scene file');
+              return;
+            }
+            // Rebuild cluster instances from plain JSON
+            const rebuiltItems = data.snapshot.items.map(([id, obj]) => {
+              if (obj.type === 'real') {
+                return [id, new RealCluster(null, obj.x, obj.multiplicity)];
+              } else if (obj.type === 'conjugate') {
+                return [id, new ConjugatePairCluster(null, obj.real, Math.abs(obj.imag), obj.pairs)];
+              }
+              throw new Error('Unknown cluster type in scene');
+            });
+            const snap = { nextId: data.snapshot.nextId, items: rebuiltItems };
+            this.registry.restoreSnapshot(snap);
+
+            if (data.viewport) {
+              if (typeof data.viewport.pixelScale === 'number') this.controller.setPixelScale(data.viewport.pixelScale);
+              if (data.viewport.viewportOffset) {
+                this.controller.setViewportOffset(
+                  data.viewport.viewportOffset.x || 0,
+                  data.viewport.viewportOffset.y || 0
+                );
+              }
+            }
+            this.viz.poly.updateCoefficients();
+          } catch (err) {
+            console.error('Load failed:', err);
+            alert('Failed to load scene');
+          } finally {
+            // reset input so the same file can be selected again later
+            e.target.value = '';
+          }
+        };
+
+        // UI toggles
+        const mergeEl = document.getElementById('toggleMergeHints');
+        const modeEl  = document.getElementById('toggleModeBadges');
+        const sepEl   = document.getElementById('toggleOverlapSep');
+        const eqEl    = document.getElementById('toggleEquation');
+        const splitEl = document.getElementById('toggleSplitComplex');
+        const axesEl  = document.getElementById('toggleAxes');
+        const gridEl  = document.getElementById('toggleGrid');
+        const readEl  = document.getElementById('toggleCursorReadout');
+        const crossEl = document.getElementById('toggleCrosshair');
+        const modeSel = document.getElementById('selectGraphLockedMode');
+        const tickEl  = document.getElementById('toggleTickSnap');
+
+        // Persist toggles
+        const LS_KEY = 'fv:displayOptions';
+        const stored = (() => { try { return JSON.parse(localStorage.getItem(LS_KEY)); } catch(_) { return null; } })();
+        if (stored) {
+          if (typeof stored.showMergeHints === 'boolean') mergeEl.checked = stored.showMergeHints;
+          if (typeof stored.showModeBadges === 'boolean') modeEl.checked = stored.showModeBadges;
+          if (typeof stored.showOverlapSeparation === 'boolean') sepEl.checked = stored.showOverlapSeparation;
+          if (typeof stored.showEquation === 'boolean') eqEl.checked = stored.showEquation;
+          if (typeof stored.splitComplex === 'boolean') splitEl.checked = stored.splitComplex;
+          if (typeof stored.showAxes === 'boolean') axesEl.checked = stored.showAxes;
+          if (typeof stored.showGrid === 'boolean') gridEl.checked = stored.showGrid;
+          if (typeof stored.showCursorReadout === 'boolean') readEl.checked = stored.showCursorReadout;
+          if (typeof stored.showCrosshair === 'boolean') crossEl.checked = stored.showCrosshair;
+          if (typeof stored.graphLockedMode === 'string') modeSel.value = stored.graphLockedMode;
+          if (typeof stored.tickSnap === 'boolean') tickEl.checked = stored.tickSnap;
+        }
+        mergeEl.onchange = (e) => this.viz.setDisplayOptions({ showMergeHints: e.target.checked });
+        modeEl.onchange  = (e) => this.viz.setDisplayOptions({ showModeBadges: e.target.checked });
+        sepEl.onchange   = (e) => this.viz.setDisplayOptions({ showOverlapSeparation: e.target.checked });
+        eqEl.onchange    = () => updateEquation();
+        splitEl.onchange = () => updateEquation();
+        axesEl.onchange  = (e) => this.viz.setDisplayOptions({ showAxes: e.target.checked });
+        gridEl.onchange  = (e) => this.viz.setDisplayOptions({ showGrid: e.target.checked });
+        readEl.onchange  = (e) => this.viz.setDisplayOptions({ showCursorReadout: e.target.checked });
+        crossEl.onchange = (e) => this.viz.setDisplayOptions({ showCrosshair: e.target.checked });
+        const persist = () => {
+          const opts = { showMergeHints: mergeEl.checked, showModeBadges: modeEl.checked, showOverlapSeparation: sepEl.checked, showEquation: eqEl.checked, splitComplex: splitEl.checked, showAxes: axesEl.checked, showGrid: gridEl.checked, showCursorReadout: readEl.checked, showCrosshair: crossEl.checked, graphLockedMode: modeSel.value, tickSnap: tickEl.checked };
+          try { localStorage.setItem(LS_KEY, JSON.stringify(opts)); } catch(_) {}
+        };
+        mergeEl.addEventListener('change', persist);
+        modeEl.addEventListener('change', persist);
+        sepEl.addEventListener('change', persist);
+        eqEl.addEventListener('change', persist);
+        splitEl.addEventListener('change', persist);
+        axesEl.addEventListener('change', persist);
+        gridEl.addEventListener('change', persist);
+        readEl.addEventListener('change', persist);
+        modeSel.addEventListener('change', (e) => { this.viz.setGraphLockedMode(e.target.value); persist(); });
+        // initialize (defaults are true, but keep state in sync)
+        this.viz.setDisplayOptions({
+          showMergeHints: mergeEl.checked,
+          showModeBadges: modeEl.checked,
+          showOverlapSeparation: sepEl.checked,
+          showAxes: axesEl.checked,
+          showGrid: gridEl.checked,
+          showCursorReadout: readEl.checked,
+          showCrosshair: crossEl.checked
+        });
+        // Apply initial graph-locked mode
+        this.viz.setGraphLockedMode(modeSel.value);
+
+        // Wire Tick Snap behavior. Default steps; can be adjusted here.
+        const applyTickSnap = () => {
+          if (tickEl.checked) {
+            this.controller.enableTicks({ xStep: 0.5, yStep: 0.25 });
+          } else {
+            this.controller.disableTicks();
+          }
+        };
+        // Initialize from stored value
+        applyTickSnap();
+        tickEl.addEventListener('change', () => { applyTickSnap(); persist(); });
+
+        // Equation overlay UI (bottom-right)
+        const eqDiv = document.createElement('div');
+        eqDiv.id = 'equationOverlay';
+        eqDiv.style.position = 'fixed';
+        eqDiv.style.right = '12px';
+        // bottom will be set dynamically based on the controls bar height
+        eqDiv.style.maxWidth = '40vw';
+        eqDiv.style.background = 'rgba(0,0,0,0.6)';
+        eqDiv.style.padding = '8px 10px';
+        eqDiv.style.borderRadius = '6px';
+        eqDiv.style.font = "12px Menlo, Monaco, monospace";
+        eqDiv.style.whiteSpace = 'pre-wrap';
+        eqDiv.style.display = 'none';
+        document.body.appendChild(eqDiv);
+
+        // Place overlay above the control bar so it doesn't cover toggles
+        const controlsBar = document.querySelector('.controls');
+        const updateEqPosition = () => {
+          const pad = 12;
+          const h = controlsBar ? controlsBar.offsetHeight : 70;
+          eqDiv.style.bottom = (h + pad) + 'px';
+        };
+        updateEqPosition();
+        window.addEventListener('resize', updateEqPosition);
+
+        const fmtNum = (x) => {
+          // round to 3 decimals, strip trailing zeros and dot
+          const v = Math.abs(x) < 1e-10 ? 0 : x;
+          const s = Number(v).toFixed(3).replace(/\.0+$/, '').replace(/(\.[1-9]*)0+$/, '$1');
+          return s;
+        };
+        const fmtSignMag = (x) => {
+          const sign = x >= 0 ? '+' : '-';
+          const mag = fmtNum(Math.abs(x));
+          return { sign, mag };
+        };
+        const fmtPoly = (coeffs) => {
+          const n = coeffs.length - 1; if (n < 0) return 'P(x) = 0';
+          const parts = [];
+          for (let i = n; i >= 0; i--) {
+            const c = coeffs[i]; if (Math.abs(c) < 1e-12) continue;
+            const first = parts.length === 0;
+            const { sign, mag } = fmtSignMag(c);
+            if (i === 0) {
+              parts.push(first ? (c < 0 ? '-' + mag : mag) : ` ${sign} ${mag}`);
+            } else if (i === 1) {
+              const coef = Math.abs(c) === 1 ? '' : mag;
+              const term = `${coef}x`;
+              parts.push(first ? (c < 0 ? '-' + term : term) : ` ${sign} ${term}`);
+            } else {
+              const coef = Math.abs(c) === 1 ? '' : mag;
+              const term = `${coef}x^${i}`;
+              parts.push(first ? (c < 0 ? '-' + term : term) : ` ${sign} ${term}`);
+            }
+          }
+          return 'P(x) = ' + (parts.length ? parts.join('') : '0');
+        };
+        const fmtLinearFactor = (r, m) => {
+          const nearZero = Math.abs(r) < 1e-10;
+          let core;
+          if (nearZero) {
+            core = '(x)';
+          } else {
+            const sign = r >= 0 ? '-' : '+';
+            const mag = fmtNum(Math.abs(r));
+            core = `(x ${sign} ${mag})`;
+          }
+          return m > 1 ? `${core}^${m}` : core;
+        };
+        const fmtComplexLinearFactors = (a, b, k, signB) => {
+          // Factor for root: a + i*(signB*b); returns (x - root)^k as text (with sign folding)
+          const TOL = 1e-10;
+          const aa = Math.abs(a) < TOL ? 0 : a;
+          const bb = Math.abs(b) < TOL ? 0 : b;
+
+          if (aa === 0) {
+            // (x ± i b)
+            const imagMag = Math.abs(bb - 1) < 1e-10 ? 'i' : `${fmtNum(bb)}i`;
+            const factor = signB > 0 ? `(x - ${imagMag})` : `(x + ${imagMag})`;
+            return k > 1 ? `${factor}^${k}` : factor;
+          } else {
+            // (x - (a ± i b))
+            const innerSign = signB > 0 ? '+' : '-';
+            const inner = `${fmtNum(aa)} ${innerSign} ${fmtNum(bb)}i`;
+            const factor = `(x - (${inner}))`;
+            return k > 1 ? `${factor}^${k}` : factor;
+          }
+        };
+        const fmtQuadraticFactor = (a, b, k) => {
+          // numeric quadratic: x^2 + c1 x + c0
+          const c1 = -2 * a; const c0 = a * a + b * b;
+          let inner = 'x^2';
+          if (Math.abs(c1) >= 1e-10) {
+            const s1 = fmtSignMag(c1);
+            const coef = Math.abs(c1) === 1 ? '' : s1.mag;
+            inner += ` ${s1.sign} ${coef}x`;
+          }
+          const s0 = fmtSignMag(c0);
+          inner += ` ${s0.sign} ${fmtNum(Math.abs(c0))}`;
+          const core = `(${inner})`;
+          return k > 1 ? `${core}^${k}` : core;
+        };
+        const fmtFactors = () => {
+          const TOL = 1e-6;
+          // Group real clusters by x within tolerance; weighted mean by multiplicity
+          const realBuckets = [];
+          for (const c of this.registry.clusters.values()) {
+            if (c.type !== 'real') continue;
+            const x = c.x; const m = c.multiplicity;
+            let bucket = null;
+            for (const b of realBuckets) { if (Math.abs(b.x - x) <= TOL) { bucket = b; break; } }
+            if (!bucket) realBuckets.push({ x, m });
+            else { const total = bucket.m + m; bucket.x = (bucket.x * bucket.m + x * m) / total; bucket.m = total; }
+          }
+          // Group CPC by (a,b) within tolerance; weighted mean by k (pairs)
+          const cpcBuckets = [];
+          for (const c of this.registry.clusters.values()) {
+            if (c.type !== 'conjugate') continue;
+            const a = c.real; const b = Math.abs(c.imag); const k = c.pairs;
+            let bucket = null;
+            for (const bkt of cpcBuckets) { if (Math.abs(bkt.a - a) <= TOL && Math.abs(bkt.b - b) <= TOL) { bucket = bkt; break; } }
+            if (!bucket) cpcBuckets.push({ a, b, k });
+            else { const total = bucket.k + k; bucket.a = (bucket.a * bucket.k + a * k) / total; bucket.b = (bucket.b * bucket.k + b * k) / total; bucket.k = total; }
+          }
+          // Build factor strings, sorted for stability
+          const f = [];
+          realBuckets.sort((a,b)=> a.x - b.x).forEach(b => f.push(fmtLinearFactor(b.x, b.m)));
+          cpcBuckets.sort((u,v)=> (u.a - v.a) || (u.b - v.b)).forEach(b => {
+            if (splitEl.checked) {
+              // show as linear complex factors
+              f.push(fmtComplexLinearFactors(b.a, b.b, b.k, +1));
+              f.push(fmtComplexLinearFactors(b.a, b.b, b.k, -1));
+            } else {
+              f.push(fmtQuadraticFactor(b.a, b.b, b.k));
+            }
+          });
+          return 'Factors: ' + (f.length ? f.join(' · ') : '—');
+        };
+        const updateEquation = () => {
+          if (!eqEl.checked) { eqDiv.style.display = 'none'; return; }
+          const coeffs = this.viz.poly.coefficients || [];
+          eqDiv.textContent = fmtPoly(coeffs) + '\n' + fmtFactors();
+          eqDiv.style.display = 'block';
+        };
+
+        // --- Numeric Inspector (bottom-left) ---
+        const inspector = document.createElement('div');
+        inspector.id = 'inspector';
+        inspector.style.position = 'fixed';
+        inspector.style.left = '12px';
+        inspector.style.background = 'rgba(0,0,0,0.6)';
+        inspector.style.padding = '8px 10px';
+        inspector.style.borderRadius = '6px';
+        inspector.style.font = "12px Menlo, Monaco, monospace";
+        inspector.style.display = 'none';
+        inspector.innerHTML = `
+          <div style="margin-bottom:6px;color:#fff;opacity:.9">Inspector</div>
+          <div id="ins-rc" style="display:none;gap:6px;align-items:center">
+            <label>X:</label>
+            <input id="ins-x" type="text" style="width:80px;padding:2px 4px;" />
+          </div>
+          <div id="ins-cpc" style="display:none;gap:6px;align-items:center;margin-top:4px;">
+            <label>A:</label>
+            <input id="ins-a" type="text" style="width:80px;padding:2px 4px;" />
+            <label style="margin-left:8px;">B:</label>
+            <input id="ins-b" type="text" style="width:80px;padding:2px 4px;" />
+          </div>
+        `;
+        document.body.appendChild(inspector);
+
+        const placeInspector = () => {
+          const pad = 12;
+          const h = controlsBar ? controlsBar.offsetHeight : 70;
+          inspector.style.bottom = (h + pad) + 'px';
+        };
+        placeInspector();
+        window.addEventListener('resize', placeInspector);
+
+        const elRC  = inspector.querySelector('#ins-rc');
+        const elCPC = inspector.querySelector('#ins-cpc');
+        const elX   = inspector.querySelector('#ins-x');
+        const elA   = inspector.querySelector('#ins-a');
+        const elB   = inspector.querySelector('#ins-b');
+
+        function refreshInspector() {
+          const id = app.controller.selectedClusterId;
+          if (!id) { inspector.style.display = 'none'; return; }
+          const c = app.registry.getCluster(id);
+          if (!c) { inspector.style.display = 'none'; return; }
+          inspector.style.display = 'block';
+          if (c.type === 'real') {
+            elRC.style.display = 'flex';
+            elCPC.style.display = 'none';
+            elX.value = String(c.x);
+          } else {
+            elRC.style.display = 'none';
+            elCPC.style.display = 'flex';
+            elA.value = String(c.real);
+            elB.value = String(Math.abs(c.imag));
+          }
+        }
+
+        function commitInspectorEdits() {
+          const id = app.controller.selectedClusterId;
+          if (!id) return;
+          const c = app.registry.getCluster(id);
+          if (!c) return;
+          if (c.type === 'real') {
+            const v = parseFloat(elX.value);
+            if (!Number.isNaN(v)) app.controller.applyEdits({ x: v }, 'inspector');
+          } else {
+            const a = parseFloat(elA.value);
+            const b = parseFloat(elB.value);
+            const p = {};
+            if (!Number.isNaN(a)) p.a = a;
+            if (!Number.isNaN(b)) p.b = b;
+            app.controller.applyEdits(p, 'inspector');
+          }
+        }
+
+        elX.addEventListener('keydown', (e) => { if (e.key === 'Enter') commitInspectorEdits(); });
+        elA.addEventListener('keydown', (e) => { if (e.key === 'Enter') commitInspectorEdits(); });
+        elB.addEventListener('keydown', (e) => { if (e.key === 'Enter') commitInspectorEdits(); });
+
+        // Update overlay when polynomial changes or on demand
+        this.viz.setUIHooks({
+          onHistoryChange: () => updateHistoryButtons(),
+          onPolynomialChange: () => updateEquation(),
+          onSelectionChange: () => refreshInspector()
+        });
+
+        // Keep inspector in sync with registry changes
+        this.registry.subscribe(() => refreshInspector());
+
+        // Initial inspector
+        refreshInspector();
+
+        // Initial overlay render
+        updateEquation();
+
+        // Shortcuts overlay
+        const sc = document.createElement('div');
+        sc.id = 'shortcutsOverlay';
+        sc.style.position = 'fixed';
+        sc.style.left = '12px';
+        sc.style.top = '12px';
+        sc.style.background = 'rgba(0,0,0,0.7)';
+        sc.style.padding = '10px 12px';
+        sc.style.borderRadius = '6px';
+        sc.style.font = '12px Menlo, Monaco, monospace';
+        sc.style.whiteSpace = 'pre';
+        sc.style.display = 'none';
+        sc.style.maxWidth = '44vw';
+        sc.textContent = [
+          'Keyboard Shortcuts:',
+          '  Space + Drag  → Pan',
+          '  Mouse Wheel   → Zoom',
+          '  Arrow Keys    → Nudge selected/hovered (x for RC, a/b for CPC)',
+          '  Shift + Arrows→ Larger nudge step',
+          '  Alt (Option) while dragging → Snap movement to nice increments',
+          '  Click         → Select a cluster',
+          '  Enter (Inspector) → Commit numeric edits',
+          '  ESC           → Clear selection'
+        ].join('\n');
+        document.body.appendChild(sc);
+
+        const scBtn = document.getElementById('shortcuts');
+        scBtn.onclick = () => {
+          sc.style.display = sc.style.display === 'none' ? 'block' : 'none';
+        };
+      }
+    };
+    window.addEventListener('DOMContentLoaded', () => app.init());
+  </script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+# Copied & imported files (FunctionVisualizer consolidation)
+# 2025-09-23T18:47:36Z
+
+COPIED TREE: /Users/stanleynel/Documents/AP Courses/PolynomialProject/polynomial-pro-reconstruction -> external/polynomial-pro-reconstruction/
+COPIED: /Users/stanleynel/Documents/AP Courses/PolynomialProject/scripts/van-hoeij-lll.js  ->  /Users/stanleynel/Documents/AP Courses/FunctionVisualizer/external/pro-sources/van-hoeij-lll.js
+COPIED: /Users/stanleynel/Documents/AP Courses/PolynomialProject/scripts/lll-polynomial-factor.js  ->  /Users/stanleynel/Documents/AP Courses/FunctionVisualizer/external/pro-sources/lll-polynomial-factor.js
+COPIED: /Users/stanleynel/Documents/AP Courses/PolynomialProject/scripts/pro-math.js  ->  /Users/stanleynel/Documents/AP Courses/FunctionVisualizer/external/pro-sources/pro-math.js
+COPIED: /Users/stanleynel/Documents/AP Courses/PolynomialProject/scripts/polynomial.js  ->  /Users/stanleynel/Documents/AP Courses/FunctionVisualizer/external/pro-sources/polynomial.js
+COPIED: /Users/stanleynel/Documents/AP Courses/PolynomialProject/scripts/polynomial-pro.js  ->  /Users/stanleynel/Documents/AP Courses/FunctionVisualizer/external/pro-sources/polynomial-pro.js
+COPIED: /Users/stanleynel/Documents/AP Courses/PolynomialProject/scripts/main-pro.js  ->  /Users/stanleynel/Documents/AP Courses/FunctionVisualizer/external/pro-sources/main-pro.js
+COPIED: /Users/stanleynel/Documents/AP Courses/PolynomialProject/scripts/pro-polynomial-engine.js  ->  /Users/stanleynel/Documents/AP Courses/FunctionVisualizer/external/pro-sources/pro-polynomial-engine.js
+COPIED: /Users/stanleynel/Documents/AP Courses/PolynomialProject/scripts/pro-latex.js  ->  /Users/stanleynel/Documents/AP Courses/FunctionVisualizer/external/pro-sources/pro-latex.js
+COPIED: /Users/stanleynel/Documents/AP Courses/PolynomialProject/root-dragging-specification-v5.md  ->  /Users/stanleynel/Documents/AP Courses/FunctionVisualizer/docs/spec/root-dragging-specification-v5.md
+COPIED: /Users/stanleynel/Documents/AP Courses/PolynomialProject/cluster-test/root-dragger-review/review/REVIEW_MANIFEST.md  ->  /Users/stanleynel/Documents/AP Courses/FunctionVisualizer/docs/review/REVIEW_MANIFEST.md
+COPIED: /Users/stanleynel/Documents/AP Courses/PolynomialProject/cluster-test/root-dragger-review/review/FIX_SUMMARY_v5.md  ->  /Users/stanleynel/Documents/AP Courses/FunctionVisualizer/docs/review/FIX_SUMMARY_v5.md
+COPIED: /Users/stanleynel/Documents/AP Courses/PolynomialProject/cluster-test/root-dragger-review/review/OPEN_QUESTIONS.md  ->  /Users/stanleynel/Documents/AP Courses/FunctionVisualizer/docs/review/OPEN_QUESTIONS.md
+COPIED: /Users/stanleynel/Documents/AP Courses/PolynomialProject/cluster-test/phase4-implementation-plan-v7-FINAL.md  ->  /Users/stanleynel/Documents/AP Courses/FunctionVisualizer/docs/plans/phase4-implementation-plan-v7-FINAL.md
+COPIED: /Users/stanleynel/Documents/AP Courses/PolynomialProject/test-van-hoeij.html  ->  /Users/stanleynel/Documents/AP Courses/FunctionVisualizer/test/legacy/test-van-hoeij.html
+COPIED: /Users/stanleynel/Documents/AP Courses/PolynomialProject/run-tests.html  ->  /Users/stanleynel/Documents/AP Courses/FunctionVisualizer/test/legacy/run-tests.html
+COPIED: /Users/stanleynel/Documents/AP Courses/PolynomialProject/performance-test.html  ->  /Users/stanleynel/Documents/AP Courses/FunctionVisualizer/test/legacy/performance-test.html
+COPIED: /Users/stanleynel/Documents/AP Courses/PolynomialProject/specification-review-prompt.md  ->  /Users/stanleynel/Documents/AP Courses/FunctionVisualizer/prompts/REVIEW_PROMPT.md

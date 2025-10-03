@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>FunctionVisualizer – Proper Phase 1–4 Integration</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    html, body { height: 100%; margin: 0; background:#1a1a1a; color:#fff; font-family: Menlo, Monaco, monospace; }
+    .container { display: flex; height: calc(100% - 70px); }
+    .pane { flex: 1; position: relative; border-right: 1px solid #333; }
+    .pane:last-child { border-right: none; }
+    canvas { width: 100%; height: 100%; background:#0a0a0a; display:block; }
+    .label { position:absolute; top:10px; left:10px; padding:6px 10px; border-radius:4px; background:rgba(33,150,243,.15); font-size:12px; }
+    .controls { height: 70px; display:flex; align-items:center; justify-content:center; gap:10px; border-top:1px solid #333; background:#111; }
+    button { background:#2196F3; border:0; color:#fff; padding:8px 14px; border-radius:4px; cursor:pointer; font:12px Menlo, Monaco, monospace; }
+    button:hover { background:#1976D2; }
+    .info { position:absolute; top:10px; right:10px; background:rgba(0,0,0,.65); padding:8px 10px; border-radius:4px; font-size:11px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="pane">
+      <div class="label">Complex Plane</div>
+      <canvas id="complexCanvas"></canvas>
+    </div>
+    <div class="pane">
+      <div class="label">Real Graph</div>
+      <canvas id="realCanvas"></canvas>
+    </div>
+  </div>
+  <div class="controls">
+    <button id="addReal">Add Real Root</button>
+    <button id="addComplex">Add Complex Pair</button>
+    <button id="clear">Clear All</button>
+  </div>
+
+  <!-- Approved Phase 1–3 core (already in your repo) -->
+  <script src="../src/core/model-and-operations.js"></script>
+  <script src="../src/core/gesture-controller.js"></script>
+
+  <!-- New Phase 4 canvas visualization bundle -->
+  <script src="../src/viz/viz-bundle.js"></script>
+
+  <script>
+    // Mirrors our proper-integration test initialization. :contentReference[oaicite:4]{index=4}
+    const app = {
+      init() {
+        this.registry   = new ClusterRegistry();
+        this.operations = new ClusterOperations(this.registry);
+        this.controller = new GestureController(this.registry, this.operations);
+
+        // viewport
+        this.controller.setPixelScale(50);
+        this.controller.setViewportOffset(400, 300);
+
+        const complexCanvas = document.getElementById('complexCanvas');
+        const realCanvas    = document.getElementById('realCanvas');
+
+        // Phase 4 engine (canvas)
+        this.viz = new FunctionViz.VisualizationEngine(
+          complexCanvas, realCanvas, this.controller, this.registry,
+          { performanceBudget: 100 } // ms
+        );
+
+        // seed some roots
+        this.registry.addCluster(new RealCluster(null, -2, 1));
+        this.registry.addCluster(new RealCluster(null,  2, 1));
+        this.registry.addCluster(new ConjugatePairCluster(null, 0, 1.5, 1));
+
+        // UI buttons
+        document.getElementById('addReal').onclick = () => {
+          const x = (Math.random() - 0.5) * 4;
+          this.registry.addCluster(new RealCluster(null, x, 1));
+        };
+        document.getElementById('addComplex').onclick = () => {
+          const a = (Math.random() - 0.5) * 3, b = Math.random() * 2 + 0.5;
+          this.registry.addCluster(new ConjugatePairCluster(null, a, b, 1));
+        };
+        document.getElementById('clear').onclick = () => this.registry.clusters.clear();
+      }
+    };
+    window.addEventListener('DOMContentLoaded', () => app.init());
+  </script>
+</body>
+</html>

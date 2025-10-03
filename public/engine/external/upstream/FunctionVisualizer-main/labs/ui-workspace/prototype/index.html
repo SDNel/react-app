@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>UI Workspace Lab</title>
+  <style>
+    :root {
+      --gutter: 10px;
+      --min-pane: 160px;
+    }
+    html, body { margin:0; height:100%; font:14px/1.4 -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif; background:#fff; }
+    .menu, .toolbar, .status { padding:8px 12px; border-bottom:1px solid #e4e4e4; }
+    .menu    { background:#fafafa; }
+    .toolbar { background:#f5f7fb; display:flex; gap:8px; align-items:center; }
+    .status  { background:#fffbe6; border-bottom:0; min-height:24px; color:#333; }
+
+    .app {
+      display:grid;
+      grid-template-columns: 1fr var(--gutter) 1fr;
+      grid-template-rows: 1fr;
+      gap: 0;
+      height: calc(100% - 130px);
+      position: relative;
+      overflow: hidden;
+      background:#fff;
+    }
+    .left  { grid-column: 1; display:flex; }
+    .right { grid-column: 3; display:flex; }
+    .pane  { flex:1; display:flex; flex-direction:column; min-width:0; min-height:0; }
+    .panel-head { padding:8px 12px; background:#f8f8f8; border-bottom:1px solid #e4e4e4; font-weight:600; }
+    canvas { flex:1; display:block; background:#0a0a0a; }
+
+    #splitter {
+      grid-column: 2; grid-row: 1;
+      background: repeating-linear-gradient(90deg, #d7dee9 0, #d7dee9 1px, #c8d1e0 1px, #c8d1e0 2px);
+      cursor: col-resize; z-index: 10; position: relative;
+      user-select: none; touch-action: none; outline: none;
+    }
+    #splitter::after { content:""; position:absolute; left:calc(50% - 1px); top:0; bottom:0; width:2px; background:#8aa2c8; opacity:.8; pointer-events:none; }
+    #splitter:focus-visible { box-shadow: inset 0 0 0 2px #4677f5; }
+    .dragging #splitter::after { background:#4677f5; opacity:1; }
+    .is-hidden { display:none !important; }
+  </style>
+</head>
+<body>
+
+  <div class="menu">
+    <strong>FunctionVisualizer – Workspace Lab</strong>
+  </div>
+
+  <div class="toolbar">
+    <label for="wsPreset">Workspace:</label>
+    <select id="wsPreset">
+      <option value="Explore.json">Explore</option>
+      <option value="Teaching.json">Teaching</option>
+      <option value="Compact.json">Compact</option>
+    </select>
+
+    <button id="saveWs">Save WS</button>
+    <button id="loadWs">Load WS</button>
+    <span style="width:1px; height:20px; background:#ddd; margin:0 6px;"></span>
+    <button id="exportLesson">Export Lesson</button>
+    <button id="importLesson">Import Lesson</button>
+
+    <span style="flex:1"></span>
+
+    <button id="addReal">Add Real</button>
+    <button id="addPair">Add Pair</button>
+  </div>
+
+  <div class="app" id="app">
+    <div class="left">
+      <div class="pane">
+        <div class="panel-head">Complex Plane (lab)</div>
+        <canvas id="cx"></canvas>
+      </div>
+    </div>
+
+    <div id="splitter" tabindex="0" aria-label="Panel divider" role="separator" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"></div>
+
+    <div class="right">
+      <div class="pane">
+        <div class="panel-head">Real Graph (lab)</div>
+        <canvas id="rx"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="status"></div>
+
+  <!-- Initializes mocks + visualization and exposes window.__lab -->
+  <script type="module" src="./main.js"></script>
+
+  <!-- Workspace/Lesson helpers and toolbar wiring -->
+  <script type="module">
+    import { loadWorkspace, saveWorkspace } from './workspace-store.js';
+    import { exportLesson, importLesson }   from './lessons.js';
+
+    const statusEl = document.querySelector('.status');
+    function setStatus(msg) { statusEl.textContent = msg; }
+    function showError(msg) { console.error(msg); statusEl.textContent = `⚠️ ${msg}`; }
+
+    // Preset switch (loads JSON from /workspaces)
+    const presetSel = document.getElementById('wsPreset');
+    presetSel.addEventListener('change', async () => {
+      try {
+        const name = presetSel.value || 'Explore.json';
+        const res  = await fetch(`/workspaces/${name}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const ws = await res.json();
+        // let main.js apply viewport/split upon this event
+        document.dispatchEvent(new CustomEvent('lab:workspaceLoaded', { detail: ws }));
+        setStatus(`Loaded preset workspace: ${name}`);
+      } catch (e) { showError(`Could not load preset: ${e.message}`); }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enhanced Cluster Registry Test</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            display: flex;
+            gap: 20px;
+        }
+        .panel {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            flex: 1;
+        }
+        h2 {
+            margin-top: 0;
+            color: #2c3e50;
+        }
+        .control-group {
+            margin-bottom: 15px;
+        }
+        button {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-right: 5px;
+            margin-bottom: 5px;
+        }
+        button:hover {
+            background: #2980b9;
+        }
+        button.danger {
+            background: #e74c3c;
+        }
+        button.danger:hover {
+            background: #c0392b;
+        }
+        #output, #state {
+            background: #f9f9f9;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            padding: 10px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            height: 300px;
+            overflow-y: auto;
+        }
+        .success { color: green; }
+        .error { color: red; }
+        .info { color: #3498db; }
+        .warning { color: orange; }
+        .event { color: #9b59b6; }
+        .cluster-item {
+            padding: 5px;
+            margin: 2px 0;
+            background: #ecf0f1;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body>
+    <h1>Enhanced Cluster Registry Test Suite</h1>
+
+    <div class="container">
+        <div class="panel">
+            <h2>Controls</h2>
+
+            <div class="control-group">
+                <h3>Basic Operations</h3>
+                <button onclick="testBasicOperations()">Test Basic Ops</button>
+                <button onclick="testEventStamps()">Test Event Stamps</button>
+                <button onclick="clearRegistry()" class="danger">Clear Registry</button>
+            </div>
+
+            <div class="control-group">
+                <h3>Batching Tests</h3>
+                <button onclick="testBatching()">Test Batching</button>
+                <button onclick="testTransaction()">Test Transaction</button>
+                <button onclick="testRollback()">Test Rollback</button>
+            </div>
+
+            <div class="control-group">
+                <h3>Circular Update Prevention</h3>
+                <button onclick="testCircularPrevention()">Test Circular Prevention</button>
+                <button onclick="testBidirectionalSync()">Test Bidirectional Sync</button>
+            </div>
+
+            <div class="control-group">
+                <h3>Performance</h3>
+                <button onclick="testPerformance()">Performance Test</button>
+                <button onclick="testManyUpdates()">Many Updates (Batched)</button>
+            </div>
+        </div>
+
+        <div class="panel">
+            <h2>Registry State</h2>
+            <div id="state"></div>
+        </div>
+
+        <div class="panel">
+            <h2>Event Log</h2>
+            <div id="output"></div>
+        </div>
+    </div>
+
+    <script src="EnhancedClusterRegistry.js"></script>
+    <script>
+        let registry = new EnhancedClusterRegistry();
+        let eventCount = 0;
+
+        function log(message, type = 'info') {
+            const output = document.getElementById('output');
+            const entry = document.createElement('div');
+            entry.className = type;
+            const time = new Date().toTimeString().split(' ')[0];
+            entry.textContent = `[${time}] ${message}`;
+            output.appendChild(entry);
+            output.scrollTop = output.scrollHeight;
+        }
+
+        function updateState() {
+            const state = document.getElementById('state');
+            const summary = registry.getSummary();
+
+            let html = `
+                <div><strong>Revision:</strong> ${summary.revision}</div>
+                <div><strong>Total Degree:</strong> ${summary.totalDegree}</div>
+                <div><strong>Cluster Count:</strong> ${summary.clusterCount}</div>
+                <hr>
+            `;
+
+            if (summary.realClusters.length > 0) {
+                html += '<h4>Real Clusters:</h4>';
+                summary.realClusters.forEach(rc => {
+                    html += `<div class="cluster-item">${rc}</div>`;
+                });
+            }
+
+            if (summary.conjugatePairs.length > 0) {
+                html += '<h4>Conjugate Pairs:</h4>';
+                summary.conjugatePairs.forEach(cpc => {
+                    html += `<div class="cluster-item">${cpc}</div>`;
+                });
+            }
+
+            state.innerHTML = html;
+        }
+
+        // Set up listeners
+        registry.on('change', (event) => {
+            eventCount++;
+            log(`Event #${eventCount}: ${event.type} (origin: ${event.origin || 'none'}, rev: ${event.revision || 'N/A'})`, 'event');
+            updateState();
+        }, 'event-logger');
+
+        // Component A listener
+        registry.on('change', (event) => {
+            if (event.type === 'update' && event.origin !== 'component-a') {
+                log(`Component A received update from ${event.origin || 'unknown'}`, 'info');
+            }
+        }, 'component-a');
+
+        // Component B listener
+        registry.on('change', (event) => {
+            if (event.type === 'update' && event.origin !== 'component-b') {
+                log(`Component B received update from ${event.origin || 'unknown'}`, 'info');
+            }
+        }, 'component-b');
+
+        function testBasicOperations() {
+            log('=== Testing Basic Operations ===', 'info');
+
+            // Add real cluster
+            const rc1 = registry.addCluster(
+                new RealCluster(null, 2.5, 3),
+                'test'
+            );
+            log(`✓ Added ${rc1.toString()}`, 'success');
+
+            // Add conjugate pair
+            const cpc1 = registry.addCluster(
+                new ConjugatePairCluster(null, 1, 2, 2),
+                'test'
+            );
+            log(`✓ Added ${cpc1.toString()}`, 'success');
+
+            // Update cluster
+            registry.updateCluster(rc1.id, { x: 3.0 }, 'test');
+            log(`✓ Updated ${rc1.id} position to 3.0`, 'success');
+
+            // Remove cluster
+            registry.removeCluster(cpc1.id, 'test');
+            log(`✓ Removed ${cpc1.id}`, 'success');
+        }
+
+        function testEventStamps() {
+            log('=== Testing Event Stamps ===', 'info');
+
+            // Component A makes a change
+            const rc = registry.addCluster(
+                new RealCluster(null, 1.0, 2),
+                'component-a'
+            );
+            log(`Component A added cluster`, 'info');
+
+            // Component B updates it
+            registry.updateCluster(rc.id, { x: 1.5 }, 'component-b');
+            log(`Component B updated cluster`, 'info');
+
+            // Check that each component didn't receive its own events
+            log('✓ Event stamps prevent self-notification', 'success');
+        }
+
+        function testBatching() {
+            log('=== Testing Batching ===', 'info');
+
+            const startTime = performance.now();
+
+            registry.batch((tx) => {
+                // Multiple operations in one batch
+                for (let i = 0; i < 5; i++) {
+                    tx.addCluster(new RealCluster(null, i, 1));
+                }
+            }, 'batch-test');
+
+            const elapsed = performance.now() - startTime;
+            log(`✓ Batch completed in ${elapsed.toFixed(2)}ms`, 'success');
+            log('✓ Single change event fired for batch', 'success');
+        }
+
+        function testTransaction() {
+            log('=== Testing Transaction ===', 'info');
+
+            const tx = registry.beginTransaction('manual-transaction');
+
+            // Add clusters within transaction
+            const rc1 = tx.addCluster(new RealCluster(null, -1, 2));
+            const rc2 = tx.addCluster(new RealCluster(null, 1, 2));
+
+            log('Added 2 clusters to transaction', 'info');
+
+            // Update within transaction
+            tx.updateCluster(rc1.id, { multiplicity: 3 });
+            log('Updated cluster in transaction', 'info');
+
+            // Commit transaction
+            const event = tx.commit();
+            log(`✓ Transaction committed with ${event.mutations.length} mutations`, 'success');
+        }
+
+        function testRollback() {
+            log('=== Testing Rollback ===', 'info');
+
+            const initialCount = registry.getSummary().clusterCount;
+
+            const tx = registry.beginTransaction('rollback-test');
+
+            try {
+                tx.addCluster(new RealCluster(null, 0, 1));
+                tx.addCluster(new RealCluster(null, 1, 1));
+
+                log('Added clusters to transaction', 'info');
+
+                // Simulate error
+                throw new Error('Simulated error');
+            } catch (error) {
+                tx.rollback();
+                log('✓ Transaction rolled back', 'warning');
+            }
+
+            const finalCount = registry.getSummary().clusterCount;
+            if (initialCount === finalCount) {
+                log('✓ State unchanged after rollback', 'success');
+            } else {
+                log('✗ Rollback failed - state changed', 'error');
+            }
+        }
+
+        function testCircularPrevention() {
+            log('=== Testing Circular Update Prevention ===', 'info');
+
+            let updateCount = 0;
+
+            // Listener that would cause circular update (but won't due to origin filtering)
+            const circularListener = (event) => {
+                if (event.type === 'add' && updateCount < 5) {
+                    updateCount++;
+                    log(`Circular listener triggered (${updateCount})`, 'warning');
+
+                    // Try to update the cluster that was just added
+                    // This won't trigger another event for this listener due to origin matching
+                    registry.updateCluster(event.clusterId, { x: Math.random() * 10 }, 'circular-test');
+                }
+            };
+
+            registry.on('change', circularListener, 'circular-test');
+
+            // Add a cluster - should only trigger once
+            registry.addCluster(new RealCluster(null, 5, 1), 'circular-test');
+
+            if (updateCount === 0) {
+                log('✓ Circular updates completely prevented by origin filtering', 'success');
+            } else if (updateCount === 1) {
+                log('✓ Only one update occurred - circular loop prevented', 'success');
+            } else {
+                log(`✗ Circular updates occurred: ${updateCount} times`, 'error');
+            }
+
+            // Clean up
+            registry.off('change', circularListener);
+        }
+
+        function testBidirectionalSync() {
+            log('=== Testing Bidirectional Sync ===', 'info');
+
+            // Simulate complex plane updating from real graph changes
+            const complexPlaneSync = (event) => {
+                if (event.origin === 'real-graph' && event.type === 'update') {
+                    log('Complex plane syncing from real graph', 'info');
+                    // Would update visualization here
+                }
+            };
+
+            // Simulate real graph updating from complex plane changes
+            const realGraphSync = (event) => {
+                if (event.origin === 'complex-plane' && event.type === 'update') {
+                    log('Real graph syncing from complex plane', 'info');
+                    // Would update visualization here
+                }
+            };
+
+            registry.on('change', complexPlaneSync, 'complex-plane');
+            registry.on('change', realGraphSync, 'real-graph');
+
+            // Complex plane makes a change
+            const rc = registry.addCluster(new RealCluster(null, 2, 1), 'complex-plane');
+
+            // Real graph updates it
+            registry.updateCluster(rc.id, { x: 2.5 }, 'real-graph');
+
+            log('✓ Bidirectional sync without loops', 'success');
+
+            // Clean up
+            registry.off('change', complexPlaneSync);
+            registry.off('change', realGraphSync);
+        }
+
+        function testPerformance() {
+            log('=== Testing Performance ===', 'info');
+
+            const iterations = 100;
+
+            // Test individual operations
+            const startIndividual = performance.now();
+            for (let i = 0; i < iterations; i++) {
+                const cluster = registry.addCluster(
+                    new RealCluster(null, Math.random() * 10, 1),
+                    'perf-test'
+                );
+                registry.updateCluster(cluster.id, { x: Math.random() * 10 }, 'perf-test');
+            }
+            const individualTime = performance.now() - startIndividual;
+
+            log(`Individual ops: ${iterations * 2} operations in ${individualTime.toFixed(2)}ms`, 'info');
+
+            clearRegistry();
+
+            // Test batched operations
+            const startBatched = performance.now();
+            registry.batch((tx) => {
+                for (let i = 0; i < iterations; i++) {
+                    const cluster = tx.addCluster(new RealCluster(null, Math.random() * 10, 1));
+                    tx.updateCluster(cluster.id, { x: Math.random() * 10 });
+                }
+            }, 'perf-batch');
+            const batchedTime = performance.now() - startBatched;
+
+            log(`Batched ops: ${iterations * 2} operations in ${batchedTime.toFixed(2)}ms`, 'info');
+
+            const improvement = ((individualTime - batchedTime) / individualTime * 100).toFixed(1);
+            log(`✓ Batching is ${improvement}% faster`, 'success');
+        }
+
+        function testManyUpdates() {
+            log('=== Testing Many Updates (Batched) ===', 'info');
+
+            const count = 50;
+
+            registry.batch((tx) => {
+                // Create polynomial with many roots
+                for (let i = 0; i < count; i++) {
+                    const angle = (i / count) * 2 * Math.PI;
+                    if (i % 3 === 0) {
+                        // Real cluster
+                        tx.addCluster(new RealCluster(null, Math.cos(angle) * 3, 1));
+                    } else {
+                        // Conjugate pair
+                        tx.addCluster(new ConjugatePairCluster(
+                            null,
+                            Math.cos(angle) * 2,
+                            Math.abs(Math.sin(angle)) * 2 + 0.1,
+                            1
+                        ));
+                    }
+                }
+            }, 'many-updates');
+
+            log(`✓ Created ${count} clusters in single batch`, 'success');
+            log(`Total degree: ${registry.getTotalDegree()}`, 'info');
+        }
+
+        function clearRegistry() {
+            registry.clear('user');
+            eventCount = 0;
+            log('Registry cleared', 'warning');
+        }
+
+        // Initialize display
+        updateState();
+        log('Enhanced Cluster Registry Test Suite Ready', 'info');
+    </script>
+</body>
+</html>

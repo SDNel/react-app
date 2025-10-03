@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FunctionVisualizer React</title>
+    <!-- Load engine scripts as external assets (pristine).
+         Served via symlinked folder under /engine (see README below). -->
+    <script src="/engine/src/core/model-and-operations.js"></script>
+    <script src="/engine/src/core/gesture-controller.js"></script>
+    <script src="/engine/src/viz/viz-bundle.js"></script>
+    <script src="/engine/src/core/polynomial/factorization.js"></script>
+    <!-- UI helpers used by polynomial/rational panels -->
+    <script src="/engine/src/ui/formatting.js"></script>
+    <!-- Bridge: hoist engine constructors onto globalThis so ES modules can access them -->
+    <script>
+      (function(){
+        try {
+          if (typeof RealCluster !== 'undefined') globalThis.RealCluster = RealCluster;
+          if (typeof ConjugatePairCluster !== 'undefined') globalThis.ConjugatePairCluster = ConjugatePairCluster;
+          if (typeof ClusterRegistry !== 'undefined') globalThis.ClusterRegistry = ClusterRegistry;
+          if (typeof ClusterOperations !== 'undefined') globalThis.ClusterOperations = ClusterOperations;
+          if (typeof GestureController !== 'undefined') globalThis.GestureController = GestureController;
+        } catch(e) {}
+      })();
+    </script>
+    <!-- Optional numeric/factorization helpers -->
+    <script src="/engine/external/pro-sources/polynomial.js"></script>
+    <script src="/engine/external/pro-sources/van-hoeij-lll.js"></script>
+    <script>
+      (function(){
+        try {
+          if (typeof PolynomialMath !== 'undefined') globalThis.PolynomialMath = PolynomialMath;
+          if (typeof VanHoeijLLL !== 'undefined') globalThis.VanHoeijLLL = VanHoeijLLL;
+        } catch(e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+  </html>

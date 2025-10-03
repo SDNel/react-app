@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Van Hoeij LLL Algorithm Test</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.15);
+        }
+        
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+            font-weight: 300;
+        }
+        
+        .subtitle {
+            text-align: center;
+            color: #7f8c8d;
+            margin-bottom: 30px;
+            font-size: 1.1em;
+        }
+        
+        .test-section {
+            background: #f8f9fa;
+            padding: 25px;
+            margin: 20px 0;
+            border-radius: 12px;
+            border: 1px solid #e9ecef;
+        }
+        
+        .test-section h2 {
+            color: #495057;
+            margin-bottom: 20px;
+            font-size: 1.4rem;
+            border-bottom: 3px solid #667eea;
+            padding-bottom: 10px;
+        }
+        
+        .button-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+        }
+        
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+        }
+        
+        button:active {
+            transform: translateY(0);
+        }
+        
+        .custom-input {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            margin: 15px 0;
+            flex-wrap: wrap;
+        }
+        
+        input {
+            padding: 12px;
+            border: 2px solid #dee2e6;
+            border-radius: 8px;
+            width: 300px;
+            font-size: 1rem;
+            transition: border-color 0.3s ease;
+        }
+        
+        input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+        
+        .polynomial {
+            font-family: 'Courier New', monospace;
+            font-size: 1.3rem;
+            color: #2c3e50;
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+            border: 1px solid #dee2e6;
+        }
+        
+        .result {
+            background: linear-gradient(135deg, #d4edda, #c3e6cb);
+            padding: 20px;
+            border-left: 5px solid #28a745;
+            margin: 15px 0;
+            border-radius: 8px;
+        }
+        
+        .error {
+            background: linear-gradient(135deg, #f8d7da, #f1b2b5);
+            padding: 20px;
+            border-left: 5px solid #dc3545;
+            margin: 15px 0;
+            border-radius: 8px;
+        }
+        
+        .algorithm-steps {
+            background: #e3f2fd;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+            border-left: 4px solid #2196f3;
+        }
+        
+        .step {
+            margin: 8px 0;
+            font-size: 0.95rem;
+        }
+        
+        .step-title {
+            font-weight: bold;
+            color: #1976d2;
+        }
+        
+        .comparison {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin: 20px 0;
+        }
+        
+        .method-result {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            border: 2px solid #dee2e6;
+        }
+        
+        .method-title {
+            font-weight: bold;
+            margin-bottom: 10px;
+            padding: 8px;
+            border-radius: 4px;
+        }
+        
+        .van-hoeij { border-color: #667eea; }
+        .van-hoeij .method-title { background: #667eea; color: white; }
+        
+        .rational-root { border-color: #28a745; }
+        .rational-root .method-title { background: #28a745; color: white; }
+        
+        .timing {
+            font-size: 0.9em;
+            color: #666;
+            font-style: italic;
+        }
+        
+        @media (max-width: 768px) {
+            .comparison {
+                grid-template-columns: 1fr;
+            }
+            
+            .button-group {
+                justify-content: center;
+            }
+            
+            .custom-input {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            
+            input {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Van Hoeij LLL Algorithm</h1>
+        <p class="subtitle">The Real Lattice-Based Polynomial Factorization</p>
+
+        <div class="algorithm-steps">
+            <h3>Algorithm Overview:</h3>
+            <div class="step"><span class="step-title">Step 1:</span> Factor polynomial modulo prime p (Berlekamp)</div>
+            <div class="step"><span class="step-title">Step 2:</span> Hensel lift factors to high precision p^k</div>
+            <div class="step"><span class="step-title">Step 3:</span> Build knapsack lattice from factor combinations</div>
+            <div class="step"><span class="step-title">Step 4:</span> Apply LLL reduction to find short vectors</div>
+            <div class="step"><span class="step-title">Step 5:</span> Extract integer factors from short lattice vectors</div>
+        </div>
+
+        <div class="test-section">
+            <h2>📊 Algorithm Comparison Tests</h2>
+            <p>Compare Van Hoeij LLL vs our existing rational root method:</p>
+            <div class="button-group">
+                <button onclick="compareSimple()">Simple: x² - 5x + 6</button>
+                <button onclick="compareCubic()">Cubic: x³ - 6x² + 11x - 6</button>
+                <button onclick="compareQuartic()">Quartic: x⁴ - 10x² + 9</button>
+                <button onclick="compareComplex()">Complex: x⁵ - 16x⁴ + 96x³ - 272x² + 368x - 192</button>
+                <button onclick="compareHard()">Challenge: Swinnerton-Dyer Type</button>
+            </div>
+        </div>
+
+        <div class="test-section">
+            <h2>🧪 Custom Polynomial Test</h2>
+            <div class="custom-input">
+                <label><strong>Coefficients:</strong></label>
+                <input type="text" id="customCoeffs" placeholder="1, -6, 11, -6">
+                <button onclick="testCustomComparison()">Compare Methods</button>
+            </div>
+        </div>
+
+        <div class="test-section">
+            <h2>🔬 Van Hoeij Only Tests</h2>
+            <p>Test specific challenging cases for the Van Hoeij algorithm:</p>
+            <div class="button-group">
+                <button onclick="testVanHoeijOnly('irreducible')">Irreducible Test</button>
+                <button onclick="testVanHoeijOnly('large')">Large Degree Test</button>
+                <button onclick="testVanHoeijOnly('sparse')">Sparse Polynomial</button>
+            </div>
+        </div>
+
+        <div class="test-section">
+            <h2>📈 Results</h2>
+            <div id="results"></div>
+        </div>
+    </div>
+
+    <!-- Load both algorithms -->
+    <script src="scripts/rational-function.js"></script>
+    <script src="scripts/van-hoeij-lll.js"></script>
+    
+    <script>
+        const vanHoeij = new VanHoeijLLL(); // Single instance for now
+        const resultsDiv = document.getElementById('results');
+        let testCounter = 0;
+
+        function addResult(title, content, type = 'result') {
+            const div = document.createElement('div');
+            div.className = type;
+            div.innerHTML = `<h3>${++testCounter}. ${title}</h3>${content}`;
+            resultsDiv.appendChild(div);
+            div.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        function formatPolynomial(coeffs) {
+            if (!coeffs || coeffs.length === 0) return '0';
+            
+            const degree = coeffs.length - 1;
+            const terms = [];
+            
+            for (let i = 0; i < coeffs.length; i++) {
+                const coeff = coeffs[i];
+                const power = degree - i;
+                
+                if (Math.abs(coeff) < 1e-10) continue;
+                
+                let term = '';
+                const sign = coeff >= 0 ? '+' : '-';
+                const absCoeff = Math.abs(coeff);
+                
+                if (power === 0) {
+                    term = absCoeff.toString();
+                } else if (power === 1) {
+                    term = absCoeff === 1 ? 'x' : `${absCoeff}x`;
+                } else {
+                    term = absCoeff === 1 ? `x^${power}` : `${absCoeff}x^${power}`;
+                }
+                
+                if (terms.length === 0 && sign === '+') {
+                    terms.push(term);
+                } else {
+                    terms.push(` ${sign} ${term}`);
+                }
+            }
+            
+            return terms.length > 0 ? terms.join('') : '0';
+        }
+
+        function formatFactoredForm(factors) {
+            if (!factors || factors.length === 0) return 'No factors';
+            if (factors.length === 1 && factors[0].length === 1) return factors[0][0].toString();
+            
+            // Group factors by their string representation and count multiplicities
+            const factorCounts = new Map();
+            
+            for (let factor of factors) {
+                const factorStr = formatSingleFactor(factor);
+                factorCounts.set(factorStr, (factorCounts.get(factorStr) || 0) + 1);
+            }
+            
+            // Build the factored form string
+            const factorTerms = [];
+            for (let [factorStr, count] of factorCounts) {
+                if (count === 1) {
+                    factorTerms.push(factorStr);
+                } else {
+                    factorTerms.push(`${factorStr}^${count}`);
+                }
+            }
+            
+            return factorTerms.join('');
+        }
+
+        function formatSingleFactor(coeffs) {
+            if (coeffs.length === 1) {
+                return coeffs[0].toString();
+            } else if (coeffs.length === 2) {
+                // Linear factor: ax + b
+                const a = coeffs[0];
+                const b = coeffs[1];
+                if (a === 1) {
+                    if (b >= 0) {
+                        return `(x + ${b})`;
+                    } else {
+                        return `(x - ${Math.abs(b)})`;
+                    }
+                } else if (Number.isInteger(a) && Number.isInteger(b)) {
+                    // Integer coefficients like (2x - 1)
+                    if (b >= 0) {
+                        return `(${a}x + ${b})`;
+                    } else {
+                        return `(${a}x - ${Math.abs(b)})`;
+                    }
+                } else {
+                    return `(${formatPolynomial(coeffs)})`;
+                }
+            } else if (coeffs.length === 3) {
+                // Quadratic factor: ax² + bx + c
+                const a = coeffs[0];
+                const b = coeffs[1];
+                const c = coeffs[2];
+                
+                // Special case: x² + c (no linear term)
+                if (Math.abs(b) < 1e-10) {
+                    if (a === 1) {
+                        if (c >= 0) {
+                            return `(x² + ${c})`;
+                        } else {
+                            return `(x² - ${Math.abs(c)})`;
+                        }
+                    }
+                }
+                
+                return `(${formatPolynomial(coeffs)})`;
+            } else {
+                // Higher degree factor
+                return `(${formatPolynomial(coeffs)})`;
+            }
+        }
+
+        function compareAlgorithms(coeffs, testName) {
+            console.log(`Starting comparison test: ${testName}`);
+            
+            // Test Van Hoeij
+            const startVH = performance.now();
+            const vanHoeijResult = vanHoeij.factorPolynomial(coeffs);
+            const endVH = performance.now();
+            const vanHoeijTime = endVH - startVH;
+
+            // Test Rational Root (simplified version)
+            const startRR = performance.now();
+            const rationalResult = testRationalRoot(coeffs);
+            const endRR = performance.now();
+            const rationalTime = endRR - startRR;
+
+            const polynomial = formatPolynomial(coeffs);
+            
+            let content = `<div class="polynomial">f(x) = ${polynomial}</div>`;
+            content += `<div class="comparison">`;
+            
+            // Van Hoeij Results
+            content += `<div class="method-result van-hoeij">`;
+            content += `<div class="method-title">Van Hoeij LLL Algorithm</div>`;
+            if (vanHoeijResult.success) {
+                content += `<strong>✅ Success!</strong><br>`;
+                if (vanHoeijResult.prime) content += `Prime used: ${vanHoeijResult.prime}<br>`;
+                if (vanHoeijResult.irreducible) {
+                    content += `<em>Polynomial is irreducible over ℚ</em><br>`;
+                } else {
+                    content += `Factored form: <strong>${formatFactoredForm(vanHoeijResult.factors)}</strong><br>`;
+                    content += `Total factors: ${vanHoeijResult.factors.length}<br>`;
+                }
+            } else {
+                content += `<strong>❌ Failed:</strong> ${vanHoeijResult.error}<br>`;
+            }
+            content += `<div class="timing">Time: ${vanHoeijTime.toFixed(2)}ms</div>`;
+            content += `</div>`;
+
+            // Rational Root Results
+            content += `<div class="method-result rational-root">`;
+            content += `<div class="method-title">Rational Root Method</div>`;
+            if (rationalResult.success) {
+                content += `<strong>✅ Success!</strong><br>`;
+                content += `Factored form: <strong>${formatFactoredForm(rationalResult.factors)}</strong><br>`;
+                content += `Roots found: [${rationalResult.roots.join(', ')}]<br>`;
+                content += `Total factors: ${rationalResult.factors.length}<br>`;
+            } else {
+                content += `<strong>❌ Failed:</strong> ${rationalResult.error}<br>`;
+            }
+            content += `<div class="timing">Time: ${rationalTime.toFixed(2)}ms</div>`;
+            content += `</div>`;
+            
+            content += `</div>`;
+            
+            // Analysis
+            if (vanHoeijResult.success && rationalResult.success) {
+                content += `<p><strong>🎯 Analysis:</strong> Both methods succeeded. `;
+                content += `Van Hoeij: ${vanHoeijTime.toFixed(1)}ms, Rational Root: ${rationalTime.toFixed(1)}ms</p>`;
+            } else if (vanHoeijResult.success && !rationalResult.success) {
+                content += `<p><strong>🏆 Van Hoeij Wins:</strong> Van Hoeij succeeded where rational root method failed!</p>`;
+            } else if (!vanHoeijResult.success && rationalResult.success) {
+                content += `<p><strong>🏆 Rational Root Wins:</strong> Rational root method succeeded where Van Hoeij failed!</p>`;
+            } else {
+                content += `<p><strong>⚠️ Both Failed:</strong> This is a challenging polynomial for both methods!</p>`;
+            }
+
+            addResult(testName, content);
+        }
+
+        function testRationalRoot(coeffs) {
+            try {
+                const rf = new RationalFunction([1], coeffs); // Dummy rational function for root finding
+                const uniqueRoots = rf.findRationalRoots(coeffs);
+                
+                if (uniqueRoots.length === 0) {
+                    return { success: false, error: 'No rational roots found' };
+                }
+
+                // Convert roots to factors with proper multiplicity handling
+                const factors = [];
+                const allRoots = [];
+                let remaining = [...coeffs];
+                
+                for (let root of uniqueRoots) {
+                    let multiplicity = 0;
+                    
+                    // Keep dividing by this root while it's still a root
+                    while (remaining.length > 1 && Math.abs(rf.evaluatePolynomial(remaining, root)) < 1e-10) {
+                        multiplicity++;
+                        allRoots.push(root);
+                        remaining = rf.removeFactor(remaining, root);
+                    }
+                    
+                    // Add factors for this root's multiplicity
+                    for (let i = 0; i < multiplicity; i++) {
+                        factors.push([1, -root]);
+                    }
+                }
+                
+                // Add remaining factor if non-trivial
+                if (remaining.length > 1) {
+                    factors.push(remaining);
+                }
+                
+                return {
+                    success: true,
+                    roots: allRoots, // All roots including multiplicities
+                    factors: factors.length > 0 ? factors : [coeffs]
+                };
+            } catch (error) {
+                return { success: false, error: error.message };
+            }
+        }
+
+        // Test functions
+        function compareSimple() {
+            compareAlgorithms([1, -5, 6], 'Simple Quadratic');
+        }
+
+        function compareCubic() {
+            compareAlgorithms([1, -6, 11, -6], 'Cubic Polynomial');
+        }
+
+        function compareQuartic() {
+            compareAlgorithms([1, 0, -10, 0, 9], 'Quartic Polynomial');
+        }
+
+        function compareComplex() {
+            compareAlgorithms([1, -16, 96, -272, 368, -192], 'Complex 5th Degree');
+        }
+
+        function compareHard() {
+            // Simplified Swinnerton-Dyer type polynomial
+            compareAlgorithms([1, -2, -1, 2], 'Challenge Polynomial');
+        }
+
+        function testCustomComparison() {
+            const input = document.getElementById('customCoeffs').value;
+            try {
+                // More robust coefficient parsing
+                const coeffs = input.split(',').map(s => {
+                    // Remove all whitespace and parse
+                    const cleaned = s.replace(/\s+/g, '');
+                    const num = parseFloat(cleaned);
+                    if (isNaN(num)) {
+                        throw new Error(`Invalid coefficient: "${s.trim()}"`);
+                    }
+                    return num;
+                });
+
+                if (coeffs.length === 0) {
+                    throw new Error('No valid coefficients entered');
+                }
+                compareAlgorithms(coeffs, 'Custom Polynomial');
+            } catch (error) {
+                addResult('Custom Polynomial', `<strong>Error:</strong> ${error.message}`, 'error');
+            }
+        }
+
+        function testVanHoeijOnly(testType) {
+            let coeffs, testName;
+            
+            switch(testType) {
+                case 'irreducible':
+                    coeffs = [1, 0, 0, 1]; // x³ + 1, irreducible over Q
+                    testName = 'Irreducible Test: x³ + 1';
+                    break;
+                case 'large':
+                    coeffs = [1, -1, 0, 1, -1, 0, 1]; // 6th degree
+                    testName = 'Large Degree: 6th Degree Polynomial';
+                    break;
+                case 'sparse':
+                    coeffs = [1, 0, 0, 0, -1]; // x⁴ - 1
+                    testName = 'Sparse: x⁴ - 1';
+                    break;
+                default:
+                    coeffs = [1, -1];
+                    testName = 'Simple Linear';
+            }
+            
+            const result = vanHoeij.factorPolynomial(coeffs);
+            
+            let content = `<div class="polynomial">f(x) = ${formatPolynomial(coeffs)}</div>`;
+            
+            if (result.success) {
+                content += `<strong>✅ Van Hoeij Success!</strong><br>`;
+                content += `Method: ${result.method}<br>`;
+                if (result.prime) content += `Prime used: ${result.prime}<br>`;
+                if (result.irreducible) {
+                    content += `<em>Polynomial is irreducible over ℚ</em><br>`;
+                } else {
+                    content += `Factored form: <strong>${formatFactoredForm(result.factors)}</strong><br>`;
+                    content += `Total factors: ${result.factors.length}<br>`;
+                }
+            } else {
+                content += `<strong>❌ Failed:</strong> ${result.error}`;
+            }
+            
+            addResult(testName, content);
+        }
+
+        // Initialize with welcome message
+        window.addEventListener('load', () => {
+            addResult('System Ready', `
+                <strong>Van Hoeij LLL Algorithm loaded!</strong><br>
+                This is the real lattice-based polynomial factorization algorithm.<br>
+                <em>Ready to test against our existing methods...</em>
+            `);
+        });
+    </script>
+</body>
+</html>

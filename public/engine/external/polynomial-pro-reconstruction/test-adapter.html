@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PlotlyViewportAdapter Test</title>
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            display: flex;
+            gap: 20px;
+            height: 600px;
+        }
+        #plot-container {
+            flex: 1;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            position: relative;
+        }
+        #complex-plane {
+            width: 100%;
+            height: 100%;
+        }
+        .controls {
+            width: 300px;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .control-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+            color: #333;
+        }
+        button {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-right: 5px;
+            margin-bottom: 5px;
+        }
+        button:hover {
+            background: #2980b9;
+        }
+        #output {
+            background: #f9f9f9;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            padding: 10px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            height: 200px;
+            overflow-y: auto;
+        }
+        .test-overlay {
+            background: rgba(255, 0, 0, 0.3);
+            border: 2px solid red;
+            border-radius: 50%;
+            pointer-events: none;
+        }
+        .success { color: green; }
+        .error { color: red; }
+        .info { color: #3498db; }
+    </style>
+</head>
+<body>
+    <h1>PlotlyViewportAdapter Test Suite</h1>
+
+    <div class="container">
+        <div id="plot-container">
+            <div id="complex-plane"></div>
+        </div>
+
+        <div class="controls">
+            <div class="control-group">
+                <label>Adapter Tests</label>
+                <button onclick="testInitialization()">Initialize</button>
+                <button onclick="testCoordinates()">Test Coordinates</button>
+                <button onclick="testRoundTrip()">Verify Round Trip</button>
+                <button onclick="testOverlays()">Test Overlays</button>
+            </div>
+
+            <div class="control-group">
+                <label>Interactive Tests</label>
+                <button onclick="addTestPoints()">Add Test Points</button>
+                <button onclick="testZoom()">Test Zoom</button>
+                <button onclick="testPan()">Test Pan</button>
+                <button onclick="testEvents()">Test Events</button>
+            </div>
+
+            <div class="control-group">
+                <label>Debug</label>
+                <button onclick="toggleDebug()">Toggle Debug Mode</button>
+                <button onclick="showViewport()">Show Viewport</button>
+                <button onclick="clearOutput()">Clear Output</button>
+            </div>
+
+            <div class="control-group">
+                <label>Output</label>
+                <div id="output"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="PlotlyViewportAdapter.js"></script>
+    <script>
+        let adapter = null;
+        let overlayElements = [];
+
+        function log(message, type = 'info') {
+            const output = document.getElementById('output');
+            const entry = document.createElement('div');
+            entry.className = type;
+            entry.textContent = `[${new Date().toTimeString().split(' ')[0]}] ${message}`;
+            output.appendChild(entry);
+            output.scrollTop = output.scrollHeight;
+        }
+
+        function clearOutput() {
+            document.getElementById('output').innerHTML = '';
+        }
+
+        function clearOverlays() {
+            overlayElements.forEach(overlay => overlay.remove());
+            overlayElements = [];
+        }
+
+        // Test initialization
+        function testInitialization() {
+            try {
+                adapter = new PlotlyViewportAdapter('complex-plane');
+                adapter.initialize({
+                    xTitle: 'Real',
+                    yTitle: 'Imaginary',
+                    aspectRatio: true,
+                    layout: {
+                        title: 'Test Complex Plane'
+                    }
+                });
+
+                // Set up event listeners
+                adapter.on('relayout', (event) => {
+                    log(`Relayout: x=[${event.xRange[0].toFixed(2)}, ${event.xRange[1].toFixed(2)}], ` +
+                        `y=[${event.yRange[0].toFixed(2)}, ${event.yRange[1].toFixed(2)}]`);
+                });
+
+                adapter.on('resize', (event) => {
+                    log(`Resize: ${event.width}x${event.height}`);
+                });
+
+                adapter.on('hover', (event) => {
+                    log(`Hover: (${event.worldX.toFixed(2)}, ${event.worldY.toFixed(2)})`);
+                });
+
+                log('✓ Adapter initialized successfully', 'success');
+            } catch (error) {
+                log(`✗ Initialization failed: ${error.message}`, 'error');
+            }
+        }
+
+        // Test coordinate conversion
+        function testCoordinates() {
+            if (!adapter) {
+                log('Initialize adapter first', 'error');
+                return;
+            }
+
+            const testPoints = [
+                { x: 0, y: 0, name: 'Origin' },
+                { x: 2, y: 3, name: 'Quadrant I' },
+                { x: -2, y: 3, name: 'Quadrant II' },
+                { x: -2, y: -3, name: 'Quadrant III' },
+                { x: 2, y: -3, name: 'Quadrant IV' }
+            ];
+
+            log('Testing coordinate conversion:', 'info');
+
+            for (const point of testPoints) {
+                const screen = adapter.worldToScreen(point.x, point.y);
+                const backToWorld = adapter.screenToWorld(screen.x, screen.y);
+
+                const errorX = Math.abs(backToWorld.x - point.x);
+                const errorY = Math.abs(backToWorld.y - point.y);
+
+                if (errorX < 0.01 && errorY < 0.01) {
+                    log(`✓ ${point.name}: (${point.x}, ${point.y}) → ` +
+                        `screen(${screen.x.toFixed(1)}, ${screen.y.toFixed(1)}) → ` +
+                        `(${backToWorld.x.toFixed(3)}, ${backToWorld.y.toFixed(3)})`, 'success');
+                } else {
+                    log(`✗ ${point.name}: error = (${errorX.toFixed(3)}, ${errorY.toFixed(3)})`, 'error');
+                }
+            }
+        }
+
+        // Test round-trip accuracy
+        function testRoundTrip() {
+            if (!adapter) {
+                log('Initialize adapter first', 'error');
+                return;
+            }
+
+            adapter.setDebugMode(true);
+            const maxError = adapter.verifyRoundTrip();
+            adapter.setDebugMode(false);
+
+            if (maxError < 0.5) {
+                log(`✓ Round-trip test passed: max error = ${maxError.toFixed(3)}px`, 'success');
+            } else {
+                log(`✗ Round-trip test failed: max error = ${maxError.toFixed(3)}px`, 'error');
+            }
+        }
+
+        // Test overlay creation and positioning
+        function testOverlays() {
+            if (!adapter) {
+                log('Initialize adapter first', 'error');
+                return;
+            }
+
+            // Clear existing overlays
+            clearOverlays();
+
+            const positions = [
+                { x: 0, y: 0 },
+                { x: 2, y: 2 },
+                { x: -2, y: 2 },
+                { x: -2, y: -2 },
+                { x: 2, y: -2 }
+            ];
+
+            const container = document.getElementById('plot-container');
+
+            for (const pos of positions) {
+                const overlay = adapter.createOverlayAt(pos.x, pos.y, 20, 20);
+                overlay.className = 'test-overlay';
+                container.appendChild(overlay);
+                overlayElements.push(overlay);
+            }
+
+            log(`✓ Created ${positions.length} overlay markers`, 'success');
+        }
+
+        // Add test data points
+        function addTestPoints() {
+            if (!adapter) {
+                log('Initialize adapter first', 'error');
+                return;
+            }
+
+            const trace = {
+                x: [0, 1, 2, -1, -2, 1.5, -1.5],
+                y: [0, 1, 0, 1, 0, -1.5, -1.5],
+                mode: 'markers',
+                type: 'scatter',
+                marker: {
+                    size: 10,
+                    color: '#3498db'
+                },
+                name: 'Test Points'
+            };
+
+            adapter.updateData([trace]);
+            log('✓ Added test points', 'success');
+        }
+
+        // Test zoom functionality
+        function testZoom() {
+            if (!adapter) {
+                log('Initialize adapter first', 'error');
+                return;
+            }
+
+            // Zoom in
+            adapter.setViewport([-2, 2], [-2, 2]);
+
+            setTimeout(() => {
+                // Update overlay positions after zoom
+                if (overlayElements.length > 0) {
+                    adapter.updateOverlayPositions(overlayElements);
+                    log('✓ Zoomed in and updated overlays', 'success');
+                } else {
+                    log('✓ Zoomed in', 'success');
+                }
+            }, 100);
+        }
+
+        // Test pan functionality
+        function testPan() {
+            if (!adapter) {
+                log('Initialize adapter first', 'error');
+                return;
+            }
+
+            // Pan right and up
+            const viewport = adapter.getViewport();
+            const newXRange = [viewport.xRange[0] + 1, viewport.xRange[1] + 1];
+            const newYRange = [viewport.yRange[0] + 1, viewport.yRange[1] + 1];
+
+            adapter.setViewport(newXRange, newYRange);
+
+            setTimeout(() => {
+                if (overlayElements.length > 0) {
+                    adapter.updateOverlayPositions(overlayElements);
+                    log('✓ Panned and updated overlays', 'success');
+                } else {
+                    log('✓ Panned viewport', 'success');
+                }
+            }, 100);
+        }
+
+        // Test event system
+        function testEvents() {
+            if (!adapter) {
+                log('Initialize adapter first', 'error');
+                return;
+            }
+
+            log('Event listeners active. Try:', 'info');
+            log('- Zoom with scroll wheel', 'info');
+            log('- Pan by dragging', 'info');
+            log('- Hover over plot', 'info');
+            log('- Click on plot', 'info');
+
+            // Add click handler if not already added
+            adapter.on('click', (event) => {
+                log(`Click at (${event.worldX.toFixed(2)}, ${event.worldY.toFixed(2)})`, 'info');
+
+                // Add marker at click position
+                const overlay = adapter.createOverlayAt(event.worldX, event.worldY, 15, 15);
+                overlay.className = 'test-overlay';
+                overlay.style.background = 'rgba(52, 152, 219, 0.5)';
+                document.getElementById('plot-container').appendChild(overlay);
+                overlayElements.push(overlay);
+            });
+        }
+
+        // Toggle debug mode
+        function toggleDebug() {
+            if (!adapter) {
+                log('Initialize adapter first', 'error');
+                return;
+            }
+
+            adapter.setDebugMode(!adapter.debugMode);
+            log(`Debug mode ${adapter.debugMode ? 'enabled' : 'disabled'}`, 'info');
+        }
+
+        // Show current viewport info
+        function showViewport() {
+            if (!adapter) {
+                log('Initialize adapter first', 'error');
+                return;
+            }
+
+            const viewport = adapter.getViewport();
+            log('Current Viewport:', 'info');
+            log(`  X Range: [${viewport.xRange[0].toFixed(2)}, ${viewport.xRange[1].toFixed(2)}]`, 'info');
+            log(`  Y Range: [${viewport.yRange[0].toFixed(2)}, ${viewport.yRange[1].toFixed(2)}]`, 'info');
+            log(`  Size: ${viewport.width.toFixed(0)} x ${viewport.height.toFixed(0)}px`, 'info');
+            log(`  Margins: L=${viewport.margins.l}, R=${viewport.margins.r}, T=${viewport.margins.t}, B=${viewport.margins.b}`, 'info');
+            log(`  Pixel Scale: ${viewport.pixelScale.toFixed(2)} px/unit`, 'info');
+        }
+
+        // Auto-initialize on load
+        window.addEventListener('load', () => {
+            log('PlotlyViewportAdapter Test Suite Ready', 'info');
+            log('Click "Initialize" to begin', 'info');
+        });
+    </script>
+</body>
+</html>

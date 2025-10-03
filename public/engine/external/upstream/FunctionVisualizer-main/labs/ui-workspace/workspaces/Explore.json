@@ -1,0 +1,5 @@
+{
+  "id": "Explore",
+  "viewport": { "pixelScale": 50, "viewportOffset": { "x": 400, "y": 300 } },
+  "layout":   { "leftPct": 58 }
+}
